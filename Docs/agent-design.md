@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 狀態 | 草案（討論用） |
-| 版本 | 0.4（第 1–3 階段已實作） |
+| 版本 | 0.5（第 1–3 階段、第 4 階段的內建 agent 已實作） |
 | 日期 | 2026-12-18 |
 | 適用版本 | Foyer 3.1.11 之後 |
 
@@ -275,15 +275,23 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
   → 若有外部程式工具（例如角色動作），同步呼叫
 ```
 
-- 模型供應商、模型名稱、API 金鑰位置都在設定檔中，不寫死。
-- 對話逾時或訪客離開（`presence.changed`）就結束對話並清除記憶。
-- 斷網時，內建 agent 停用並在畫面上提示，其餘 kiosk 功能照常運作。
+實作（`Agent/Assistant.cs`，設定 `Agent.Assistant`，預設關閉）：
+
+- 只用本機模型，透過 OpenAI 相容 API 串接，換模型或推論引擎只改設定：
+  - LLM：`LlmUrl` + `Model`，`/chat/completions` 含 tool calling。Ollama（`http://localhost:11434/v1`）、llama.cpp `llama-server`、LM Studio 都可以。模型要支援 tool calling，例如 Qwen 2.5 / Qwen 3、Llama 3.1 以上。
+  - 語音轉文字：`SttUrl`，`/audio/transcriptions`。whisper.cpp server、faster-whisper-server 等都可以。沒設定時只能用文字（`Ask`）。
+  - 文字轉語音：Windows 內建語音合成，`Voice` 填語音名稱或語系（如 `zh-TW`）。機台要先在 Windows 設定安裝中文語音。
+- 工具清單 = `visitor` 權限可用的工具，執行時以 `visitor` 身分走同一套權限檢查、速率限制與稽核。模型再怎麼被誘導，也做不到訪客權限外的事。
+- 網頁介面（`nativeHost`）：`Ask(text)` 送一句文字；`Listen()` 用預設麥克風聽一句話（音量超過 `SpeechLevel` 開始、安靜 `SilenceMs` 結束）再回答。狀態以 `window.onCSharpMessage({event:"assistant", state})` 推給網頁，`state` 為 `listening`、`thinking`、`speaking`、`idle`，可用來驅動角色動畫。
+- 一輪最多 `MaxToolRounds` 次工具呼叫；距上一句超過 `IdleSeconds` 秒就清掉對話記憶。錄音只在記憶體中，不寫入磁碟。
+- 模型跑在本機，斷網不影響內建 agent。
+- 尚未實作：presence 自動喚醒、喚醒詞（目前由網頁按鈕呼叫 `Listen()`）。
 
 ## 12. 失敗與降級
 
 | 狀況 | 行為 |
 |---|---|
-| 斷網 | 本機工具照常；遠端連線排隊重連；內建 agent 停用 |
+| 斷網 | 本機工具與內建 agent（本機模型）照常；遠端連線排隊重連 |
 | 網頁未登記工具 | `content_*` 呼叫回傳「工具不存在」 |
 | 工具逾時 | 回傳錯誤並寫入稽核，不重試（由大腦決定） |
 | 外部程式當掉 | 推送 `app.exited` 事件；若設定允許，維運 agent 可自動呼叫 `app_launch` |
@@ -306,13 +314,13 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 | 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄。**已完成**，驗證腳本：`scripts/mcp-smoke.ps1` |
 | 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效。**已完成**，同一支 `scripts/mcp-smoke.ps1` 驗證 |
 | 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行。**已完成**，驗證腳本：`scripts/hub-smoke.ps1`（一台伺服器加兩台機台） |
-| 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知 |
+| 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知。內建 agent **已完成**（本機模型，`scripts/mcp-smoke.ps1` 以模擬模型伺服器驗證工具迴圈）；外部程式工具、presence、自我診斷未做 |
 
 ## 15. 待決問題
 
 1. ~~管理伺服器要自己做，還是接既有平台~~ 已決定：自己做，原型為 `server/FoyerHub`（ASP.NET Core，無額外套件）。
 2. 維運人員的操作介面放在哪裡：網頁管理台、Slack / Teams，或兩者都要？（目前已有網頁管理台 `/console`；Slack / Teams 尚未決定）
-3. 內建 agent 的模型供應商與部署方式（雲端或本機），以及成本上限。
+3. ~~內建 agent 的模型供應商與部署方式~~ 已決定：本機模型，經 OpenAI 相容 API 串接（Ollama 等）。
 4. 是否需要 `local-admin` 以外的現場身分（例如店員），權限介於訪客與維運之間？
 5. 多螢幕機台的工具是否需要指定螢幕參數？
 6. ~~內容工具是否需要來源驗證~~ 已決定：只接受 `Agent.Content.AllowRegisterFrom` 內的頁面登記，預設為空。是否再加簽章，等有第三方內容時再評估。

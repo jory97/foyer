@@ -248,3 +248,12 @@ Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/
    `claude mcp add --transport http foyer-hub http://localhost:8080/mcp --header "Authorization: Bearer <OperatorToken>"`
 
 驗證：`powershell -ExecutionPolicy Bypass -File scripts\hub-smoke.ps1`（會啟動伺服器與兩台機台）
+
+### 內建 agent（本機模型）
+
+給沒有自己 AI 的網頁用：訪客說話或打字，Foyer 用本機模型回答，並可呼叫訪客權限內的工具。
+
+1. 安裝本機模型，例如 [Ollama](https://ollama.com) 後執行 `ollama pull qwen2.5:7b`。語音輸入另需 OpenAI 相容的語音轉文字服務（如 whisper.cpp server），填入 `SttUrl`。
+2. Windows 設定 → 時間與語言 → 語音，安裝中文語音（朗讀用）。
+3. `appsettings.json` 設定 `Agent.Assistant.Enabled: true`、`LlmUrl`、`Model`。
+4. 網頁呼叫 `await chrome.webview.hostObjects.nativeHost.Ask("你好")` 或 `Listen()`，狀態由 `window.onCSharpMessage` 收到 `{event:"assistant", state}`。

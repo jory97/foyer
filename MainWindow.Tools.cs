@@ -17,6 +17,7 @@ namespace FoyerApp
     {
         private AgentHost? _agent;
         private RemoteLink? _remote;
+        private Assistant? _assistant;
         private string[] _contentToolOrigins = Array.Empty<string>();
         private readonly Dictionary<int, TaskCompletionSource<JsonElement>> _pendingContentCalls = new(); // UI thread only
         private int _contentCallSeq;
@@ -49,6 +50,22 @@ namespace FoyerApp
                     string? token = mcp.TryGetProperty("Token", out var tk) ? tk.GetString() : null;
                     _agent.StartMcp(port, token);
                     Console.WriteLine($"   🤖 Agent MCP: http://localhost:{port}/mcp");
+                }
+
+                if (cfg.TryGetProperty("Assistant", out var asst) && asst.TryGetProperty("Enabled", out var aen) && aen.GetBoolean() && _jsBridge != null)
+                {
+                    var bridge = _jsBridge;
+                    _assistant = new Assistant(_agent, asst);
+                    // Tell the page (e.g. an avatar) what the assistant is doing: window.onCSharpMessage({event:"assistant", state, ...}).
+                    _assistant.StateChanged += (state, details) =>
+                    {
+                        details["event"] = "assistant";
+                        details["state"] = state;
+                        bridge.Emit(details.ToJsonString(AgentHost.Json));
+                    };
+                    bridge.AskHandler = async text => await _assistant.AskAsync(text);
+                    bridge.ListenHandler = _assistant.ListenAsync;
+                    Console.WriteLine("   🗣️ 內建 agent 已啟用");
                 }
 
                 if (cfg.TryGetProperty("Remote", out var remote) && remote.TryGetProperty("Enabled", out var ren) && ren.GetBoolean())

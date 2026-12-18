@@ -28,6 +28,8 @@ const handlers = {
   // Foyer applies the visitor policy, so this can only reach what Agent.Policy.visitor allows.
   content_try_as_visitor: async ({ name, args }) =>
     JSON.parse(await host().CallTool(name, JSON.stringify(args ?? {}))),
+  // Built-in assistant (Agent.Assistant): a kiosk page would call host().Listen() from a "talk" button instead.
+  content_ask_assistant: async ({ text }) => JSON.parse(await host().Ask(text)),
 };
 
 const tools = [
@@ -37,7 +39,12 @@ const tools = [
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
   { name: "content_try_as_visitor", description: "Call a Foyer tool with visitor permissions and return the outcome.", risk: "low",
     inputSchema: { type: "object", properties: { name: { type: "string" }, args: { type: "object" } }, required: ["name"] } },
+  { name: "content_ask_assistant", description: "Send one sentence to the built-in assistant and return its reply.", risk: "low",
+    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
 ];
+
+// Assistant progress (listening / thinking / speaking / idle), e.g. to animate an avatar.
+window.onCSharpMessage = (m) => { if (m?.event === "assistant") log(`assistant: ${m.state} ${m.reply ?? m.heard ?? m.error ?? ""}`); };
 
 const host = () => chrome.webview.hostObjects.nativeHost;
 const log = (line) => (document.getElementById("log").textContent += line + "\n");

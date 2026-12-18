@@ -346,6 +346,32 @@ namespace FoyerApp
         /// <summary>以訪客身分呼叫工具。argsJson 為 JSON 物件字串。回傳 {ok, result} 或 {ok:false, error}。</summary>
         public Task<string> CallTool(string name, string argsJson) => CallToolHandler?.Invoke(name, argsJson) ?? Task.FromResult(AgentOff);
 
+        internal Func<string, Task<string>>? AskHandler;
+        internal Func<Task<(string? Heard, string? Reply)>>? ListenHandler;
+
+        /// <summary>內建 agent：送出一句文字，回傳 {ok, reply}（並依設定唸出來）。</summary>
+        public async Task<string> Ask(string text)
+        {
+            if (AskHandler == null) return "{\"ok\":false,\"error\":\"assistant disabled\"}";
+            try { return System.Text.Json.JsonSerializer.Serialize(new { ok = true, reply = await AskHandler(text) }, AgentHost.Json); }
+            catch (Exception ex) { return System.Text.Json.JsonSerializer.Serialize(new { ok = false, error = ex.Message }, AgentHost.Json); }
+        }
+
+        /// <summary>內建 agent：用麥克風聽一句話並回答。回傳 {ok, heard, reply}；沒人說話時 heard 為 null。</summary>
+        public async Task<string> Listen()
+        {
+            if (ListenHandler == null) return "{\"ok\":false,\"error\":\"assistant disabled\"}";
+            try
+            {
+                var (heard, reply) = await ListenHandler();
+                return System.Text.Json.JsonSerializer.Serialize(new { ok = true, heard, reply }, AgentHost.Json);
+            }
+            catch (Exception ex) { return System.Text.Json.JsonSerializer.Serialize(new { ok = false, error = ex.Message }, AgentHost.Json); }
+        }
+
+        /// <summary>推送事件給網頁（window.onCSharpMessage）。</summary>
+        internal void Emit(string json) => SendMessageToJavaScript(json);
+
         #endregion
 
         #region 訊息通訊
