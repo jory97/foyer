@@ -1,0 +1,302 @@
+# Foyer Agent 設計文件
+
+| 項目 | 內容 |
+|---|---|
+| 狀態 | 草案（討論用） |
+| 版本 | 0.1 |
+| 日期 | 2026-12-18 |
+| 適用版本 | Foyer 3.1.11 之後 |
+
+## 1. 背景
+
+Foyer 目前是一個 Windows kiosk 外殼：以 WebView2 顯示網頁內容，可把外部程式（目前是 UE）疊在視窗後方並同步位置，並提供攝像頭、麥克風、喇叭、螢幕亮度等硬體控制。網頁透過 `nativeHost`（`javascript_bridge.cs`）呼叫部分硬體能力。
+
+Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、零售看板、工廠 HMI、自助服務等場景。本文件定義如何讓 AI agent 操作 Foyer，同時服務兩種使用者：
+
+- **訪客**：在機台前互動的人，透過對話或觸控完成任務。
+- **維運人員**：負責機台運作的人，從遠端或現場診斷、調整、管理一台或多台機台。
+
+## 2. 目標與非目標
+
+**目標**
+
+1. 把 Foyer 的能力整理成一份統一的「工具」清單，任何 agent 都能用標準協定呼叫。
+2. 讓每個案場的網頁內容與外部程式可以登記自己的業務工具，Foyer 不需要為每個案場改程式。
+3. 用設定檔控制訪客與維運各自能用哪些工具，權限檢查由 Foyer 執行，不依賴 agent 自律。
+4. 每次工具呼叫都有稽核紀錄。
+5. 訪客 agent 的「大腦」可插拔：不接、用網頁自己的、用 Foyer 內建的、或外部 agent。
+
+**非目標**
+
+- 不在 Foyer 內實作特定產業的業務邏輯（例如商品資料、報到流程），這些由案場內容自己提供。
+- 第一版不做多機台排程、內容派送、OTA 更新。
+- 不訓練或微調模型。
+
+## 3. 名詞
+
+| 名詞 | 定義 |
+|---|---|
+| 工具（Tool） | 一個可被 agent 呼叫的能力，有名稱、說明、輸入格式、權限範圍。 |
+| 工具來源 | 工具由誰提供：Foyer 核心、網頁內容、外部程式。 |
+| 呼叫者（Principal） | 發出工具呼叫的身分：`visitor`、`operator`、`local-admin`。 |
+| 權限設定（Policy） | 每個案場的設定，決定每種呼叫者能用哪些工具、參數上限、是否需要人確認。 |
+| 外部程式（Overlay app） | 疊在 WebView 後方的外部 exe，例如 UE、Unity、影片播放器。 |
+| 大腦（Brain） | 負責理解使用者意圖並決定呼叫哪些工具的 agent／LLM。 |
+
+## 4. 使用情境
+
+| 案場 | 訪客 agent | 維運 agent |
+|---|---|---|
+| 數位人接待 | 對話、讓角色做動作、切換介紹頁 | 角色程式當掉時重啟、調音量 |
+| 零售看板 | 「幫我找黑色外套」→ 呼叫網頁的 `showProduct` | 遠端截圖確認畫面、調亮度 |
+| 報到機 | 引導報到、印出識別證 | 查看今日錯誤、重新偵測攝像頭 |
+| 工廠 HMI | 關閉 | 讀裝置狀態、重啟外部程式、多台批次調整 |
+
+## 5. 架構
+
+```
+   訪客大腦（可插拔）                         維運 agent（管理台）
+ 網頁內建 / Foyer 內建 / 外部                 可同時管理多台機台
+          │ principal = visitor                        │ principal = operator
+          ▼                                            ▼
+ ┌──────────────────────────── Foyer ─────────────────────────────┐
+ │  介面層   JS bridge      本機 MCP（stdio / localhost）   遠端連線（機台主動往外連）│
+ │              └──────────────┬──────────────┬──────────────┘          │
+ │  工具層   工具登記表  →  權限檢查  →  人工確認（需要時） →  執行  →  稽核 log │
+ │              ▲               ▲               ▲                          │
+ │  工具來源 核心工具       內容工具         外部程式工具                    │
+ │          （C# 內建）    （網頁宣告）      （named pipe 登記）              │
+ └──────────────────────────────────────────────────────────────────┘
+          ▼
+ 攝像頭 / 麥克風 / 喇叭 / 螢幕 / WebView / 外部程式視窗
+```
+
+設計原則：
+
+- **只有一個工具層**。訪客與維運呼叫的是同一份工具清單，差別只在權限設定。
+- **權限在 Foyer 裡檢查**。任何介面進來的呼叫，都先帶著呼叫者身分經過權限檢查才執行。訪客就算對 agent 說出誘導指令（prompt injection），也只能拿到訪客權限。
+- **機台不開對外 port**。遠端維運由機台主動連到管理伺服器。
+
+## 6. 工具模型
+
+每個工具以下列結構登記：
+
+```json
+{
+  "name": "audio.set_volume",
+  "description": "設定喇叭音量（0–100）",
+  "inputSchema": {
+    "type": "object",
+    "properties": { "volume": { "type": "integer", "minimum": 0, "maximum": 100 } },
+    "required": ["volume"]
+  },
+  "source": "core",
+  "risk": "low"
+}
+```
+
+- `name`：`<群組>.<動作>`。內容工具一律以 `content.` 開頭，外部程式工具以 `app.<程式名>.` 開頭，避免與核心工具撞名。
+- `inputSchema`：JSON Schema，與 MCP 的工具格式一致，可直接對外開放。
+- `risk`：`low`（可逆、無隱私影響）、`medium`（影響畫面或服務）、`high`（重啟、改設定、涉及攝像頭影像）。權限設定可依 risk 統一要求確認。
+
+### 6.1 核心工具（第一版）
+
+由現有程式包裝而成，不需要新增硬體能力。
+
+| 工具 | 說明 | 來源（現有程式） | risk |
+|---|---|---|---|
+| `system.status` | 回傳各裝置狀態、外部程式狀態、目前網址、版本 | `MainWindow.PrintConnectionStatus` 的資料 | low |
+| `system.logs` | 讀最近 N 筆 log 與稽核紀錄 | 新增（目前只寫 Console） | medium |
+| `system.screenshot` | 擷取目前畫面 | 新增（`CoreWebView2.CapturePreviewAsync`） | high |
+| `device.rescan` | 重新列舉麥克風、喇叭、攝像頭 | `LoadMicrophonesAsync` 等 | low |
+| `audio.list_devices` / `audio.select_device` | 喇叭清單與切換 | `SpeakerController` | low |
+| `audio.set_volume` / `audio.set_mute` | 喇叭音量、靜音 | `SpeakerController` | low |
+| `mic.list_devices` / `mic.select_device` / `mic.set_volume` | 麥克風清單、切換、音量 | `MicrophoneController` | low |
+| `camera.list` / `camera.set_enabled` | 攝像頭清單、啟用停用 | `CameraControllerV2` | medium |
+| `display.list` / `display.set_brightness` / `display.set_contrast` | 螢幕清單、亮度、對比 | `MonitorDisplayHelper` | low |
+| `web.navigate` / `web.reload` / `web.current_url` | 網頁導覽 | `MainWindow.NavigateToUrl` 等 | medium |
+| `app.launch` / `app.stop` | 啟動、關閉設定檔中的外部程式 | `LaunchApp`、`KillExternalApp` | high |
+| `app.sync_window` / `app.set_passthrough` | 外部程式視窗同步、滑鼠穿透 | `UEWindowManager` | medium |
+
+**事件（不是工具）**：`presence.changed`（有人靠近或離開）、`device.changed`（裝置插拔）、`app.exited`（外部程式結束）。事件由 Foyer 主動推送給已連線的大腦，用來觸發喚醒或自我診斷。攝像頭只送事件，不送原始畫面（見第 10 節）。
+
+### 6.2 內容工具（網頁宣告）
+
+網頁在載入後透過 JS bridge 登記自己的工具：
+
+```js
+const host = chrome.webview.hostObjects.nativeHost;
+
+await host.RegisterTools(JSON.stringify([
+  {
+    name: "content.show_product",
+    description: "在畫面上顯示指定商品",
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    risk: "low"
+  }
+]));
+
+// Foyer 透過 postMessage 呼叫，網頁回傳結果
+chrome.webview.addEventListener("message", async (e) => {
+  const msg = e.data;
+  if (msg?.type !== "tool_call") return;
+  try {
+    const result = await handlers[msg.name](msg.args);
+    chrome.webview.postMessage({ type: "tool_result", id: msg.id, ok: true, result });
+  } catch (err) {
+    chrome.webview.postMessage({ type: "tool_result", id: msg.id, ok: false, error: String(err) });
+  }
+});
+```
+
+規則：
+
+- 網頁換頁或重新載入時，該頁登記的工具全部失效，新頁需重新登記。
+- 網頁只能宣告 `content.*` 工具，不能覆寫核心工具。
+- 網頁宣告的 `risk` 只是建議值；實際能否呼叫、是否需要確認，以權限設定為準。
+- 每次呼叫有逾時（預設 10 秒），逾時回傳錯誤。
+
+### 6.3 外部程式工具
+
+外部程式（UE、Unity、播放器、自家程式）透過本機 named pipe `\\.\pipe\foyer-tools` 用 JSON-RPC 2.0 登記與回應，格式與內容工具相同，名稱前綴為 `app.<程式名>.`，例如 `app.avatar.play_gesture`。第一版先不做，保留介面。
+
+## 7. 權限模型
+
+### 7.1 呼叫者
+
+| 呼叫者 | 從哪裡進來 | 典型用途 |
+|---|---|---|
+| `visitor` | JS bridge、內建 agent | 訪客對話、觸控流程 |
+| `operator` | 遠端連線 | 維運人員、維運 agent |
+| `local-admin` | 本機 MCP、機台上的管理面板 | 現場工程師、開發測試 |
+
+呼叫者身分由**介面**決定，不由請求內容決定。從 JS bridge 進來的一律是 `visitor`，不能自稱 `operator`。
+
+### 7.2 設定檔
+
+權限放在 `appsettings.json` 的 `Agent` 區段：
+
+```json
+{
+  "Agent": {
+    "Policy": {
+      "visitor": {
+        "allow": ["content.*", "audio.set_volume", "web.navigate"],
+        "limits": {
+          "audio.set_volume": { "volume": { "max": 70 } },
+          "web.navigate": { "urlAllowlist": ["https://kiosk.example.com/*"] }
+        },
+        "rateLimitPerMinute": 30
+      },
+      "operator": {
+        "allow": ["*"],
+        "confirm": ["risk:high"]
+      },
+      "local-admin": {
+        "allow": ["*"]
+      }
+    },
+    "Mcp": { "Enabled": false, "Transport": "stdio" },
+    "Remote": { "Enabled": false, "ServerUrl": "", "DeviceId": "" },
+    "Assistant": { "Enabled": false, "Provider": "", "Model": "", "Wake": "presence" }
+  }
+}
+```
+
+- `allow` 支援萬用字元；沒列到的一律拒絕。
+- `limits` 對參數加上限，超出時拒絕（不是自動夾到上限，避免 agent 誤以為成功）。
+- `confirm` 列出需要人確認的工具或 risk 等級。確認請求送到維運管理台，由人按同意後才執行；逾時視為拒絕。
+- 沒有 `Agent` 區段時，整個 agent 功能關閉，Foyer 行為與現在相同。
+
+### 7.3 執行順序
+
+1. 介面收到呼叫，標上呼叫者身分。
+2. 查工具登記表，找不到就拒絕。
+3. 依權限設定檢查 `allow`、`limits`、速率限制。
+4. 需要確認的，送出確認請求並等待。
+5. 執行工具，套用逾時。
+6. 寫入稽核紀錄（不論成功、失敗、拒絕）。
+
+## 8. 對外介面
+
+| 介面 | 呼叫者 | 協定 | 階段 |
+|---|---|---|---|
+| JS bridge | `visitor` | 現有 `nativeHost` 加上 `RegisterTools`、`CallTool`、`ListTools` | 第 2 階段 |
+| 本機 MCP | `local-admin` | MCP（stdio；之後可加 localhost HTTP） | 第 1 階段 |
+| 遠端連線 | `operator` | 機台主動連 WSS 到管理伺服器，伺服器以 JSON-RPC 下發工具呼叫 | 第 3 階段 |
+
+MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時再確認版本與穩定度。
+
+遠端連線：
+
+- 機台以裝置憑證（device token，之後可升級為 mTLS）向管理伺服器認證。
+- 管理伺服器對維運 agent 呈現為一個 MCP server，所有機台的工具加上 `kioskId` 參數，維運 agent 可以一次操作多台。
+- 斷線自動重連，採指數退避。
+
+## 9. 稽核紀錄
+
+- 格式：JSON Lines，存放於 exe 目錄下 `logs/agent-audit-YYYYMMDD.jsonl`，保留 30 天。
+- 欄位：`time`、`principal`、`session`、`tool`、`args`（敏感欄位遮罩）、`decision`（allowed / denied / confirmed / timeout）、`ok`、`error`、`durationMs`。
+- 遠端連線啟用時，同步上傳到管理伺服器。
+- 稽核紀錄本身不提供刪除工具。
+
+## 10. 隱私
+
+- 攝像頭原始畫面預設**不離開機台**。對外只提供 `presence.changed` 這類事件，偵測在本機以 OpenCV 完成。
+- `system.screenshot` 屬於 `risk: high`，預設只開放給 `operator` 且需要確認。
+- 若案場需要把影像送到雲端模型，須在權限設定中明確開啟，並由案場負責告知訪客。
+- 麥克風錄音只在內建 agent 對話期間存在記憶體中，不寫入磁碟。
+
+## 11. 內建 agent（選用）
+
+給沒有自己大腦的案場使用。預設關閉。
+
+```
+喚醒（presence 事件 / 按鈕 / 喚醒詞）
+  → 麥克風收音 → 語音轉文字
+  → LLM（tool use，工具清單 = visitor 權限可用的工具）
+  → 執行工具 → 文字轉語音 → 喇叭播放
+  → 若有外部程式工具（例如角色動作），同步呼叫
+```
+
+- 模型供應商、模型名稱、API 金鑰位置都在設定檔中，不寫死。
+- 對話逾時或訪客離開（`presence.changed`）就結束對話並清除記憶。
+- 斷網時，內建 agent 停用並在畫面上提示，其餘 kiosk 功能照常運作。
+
+## 12. 失敗與降級
+
+| 狀況 | 行為 |
+|---|---|
+| 斷網 | 本機工具照常；遠端連線排隊重連；內建 agent 停用 |
+| 網頁未登記工具 | `content.*` 呼叫回傳「工具不存在」 |
+| 工具逾時 | 回傳錯誤並寫入稽核，不重試（由大腦決定） |
+| 外部程式當掉 | 推送 `app.exited` 事件；若設定允許，維運 agent 可自動呼叫 `app.launch` |
+| 確認請求無人回應 | 逾時視為拒絕 |
+
+## 13. 現有程式需要的調整
+
+| 項目 | 調整 |
+|---|---|
+| `UEWindowManager` | 改名為 `OverlayAppManager`，移除 UE 專屬預設值（例如預設視窗標題）。 |
+| `javascript_bridge.cs` | 保留現有方法以維持相容；新增 `RegisterTools`、`CallTool`、`ListTools`，內部改走工具層。 |
+| `MainWindow.xaml.cs` | 狀態收集、網頁導覽、外部程式啟動等邏輯抽出成工具可呼叫的方法。 |
+| 新增 `Agent/` 資料夾 | `ToolRegistry`、`PolicyEngine`、`AuditLog`、`McpServer`（第 1 階段）。 |
+| Log | 目前多數只寫 Console 或吞掉例外，需導向檔案，`system.logs` 才有內容可讀。 |
+
+## 14. 分階段計畫
+
+| 階段 | 內容 | 完成條件 |
+|---|---|---|
+| 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄 |
+| 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content.*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效 |
+| 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行 |
+| 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知 |
+
+## 15. 待決問題
+
+1. 管理伺服器要自己做，還是接既有的裝置管理平台？
+2. 維運人員的操作介面放在哪裡：網頁管理台、Slack / Teams，或兩者都要？
+3. 內建 agent 的模型供應商與部署方式（雲端或本機），以及成本上限。
+4. 是否需要 `local-admin` 以外的現場身分（例如店員），權限介於訪客與維運之間？
+5. 多螢幕機台的工具是否需要指定螢幕參數？
+6. 內容工具是否需要簽章或來源驗證，防止被導到不受信任的網頁時登記惡意工具？（第 2 階段前需決定；暫定只接受 `web.navigate` 允許清單內的網頁登記工具）
