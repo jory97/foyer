@@ -348,56 +348,6 @@ namespace FoyerApp
             }
         }
 
-        /// <summary>
-        /// 切換到指定攝像頭
-        /// </summary>
-        public async Task<bool> SwitchCameraAsync(int cameraIndex)
-        {
-            return await StartCameraAsync(cameraIndex);
-        }
-
-        /// <summary>
-        /// 拍攝一張照片
-        /// </summary>
-        public async Task<BitmapSource?> CapturePhotoAsync()
-        {
-            if (_capture == null || !_capture.IsOpened())
-            {
-                return null;
-            }
-
-            return await Task.Run(() =>
-            {
-                try
-                {
-                    using (var frame = new Mat())
-                    {
-                        if (_capture.Read(frame) && !frame.Empty())
-                        {
-                            var bitmap = MatToBitmapSource(frame);
-                            bitmap?.Freeze();
-                            return bitmap;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"   拍照錯誤: {ex.Message}");
-                }
-                return null;
-            });
-        }
-
-        /// <summary>
-        /// 檢查攝像頭是否正在運行
-        /// </summary>
-        public bool IsRunning => _isRunning && _capture != null && _capture.IsOpened();
-
-        /// <summary>
-        /// 取得當前攝像頭索引
-        /// </summary>
-        public int CurrentCameraIndex => _currentCameraIndex;
-
         public void Dispose()
         {
             if (!_disposed)

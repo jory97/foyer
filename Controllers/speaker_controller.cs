@@ -398,25 +398,6 @@ namespace FoyerApp
             });
         }
 
-        /// <summary>
-        /// 取得當前使用的喇叭名稱
-        /// </summary>
-        public string GetCurrentSpeakerName()
-        {
-            try
-            {
-                if (_currentSpeaker != null)
-                {
-                    return _currentSpeaker.FriendlyName;
-                }
-            }
-            catch
-            {
-                // 忽略錯誤
-            }
-            return "未偵測到喇叭";
-        }
-
         public void Dispose()
         {
             if (!_disposed)

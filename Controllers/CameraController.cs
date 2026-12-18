@@ -160,22 +160,6 @@ namespace FoyerApp
             });
         }
 
-        /// <summary>
-        /// 檢查攝像頭是否可用
-        /// </summary>
-        public async Task<bool> IsCameraAvailableAsync()
-        {
-            try
-            {
-                var cameras = await GetAvailableCamerasAsync();
-                return cameras.Any(c => c.IsEnabled);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
         public void Dispose()
         {
             if (!_disposed)

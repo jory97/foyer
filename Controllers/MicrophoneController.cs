@@ -379,25 +379,6 @@ namespace FoyerApp
         }
 
         /// <summary>
-        /// 取得當前使用的麥克風名稱
-        /// </summary>
-        public string GetCurrentMicrophoneName()
-        {
-            try
-            {
-                if (_currentMicrophone != null)
-                {
-                    return _currentMicrophone.FriendlyName;
-                }
-            }
-            catch
-            {
-                // 忽略錯誤
-            }
-            return "未偵測到麥克風";
-        }
-
-        /// <summary>
         /// 取得當前麥克風的峰值音量（0-100），用於顯示音量跳動
         /// </summary>
         public float GetPeakValue()

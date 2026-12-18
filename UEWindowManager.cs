@@ -44,17 +44,8 @@ namespace FoyerApp
         [DllImport("user32.dll")]
         private static extern IntPtr SetForegroundWindow(IntPtr hWnd);
 
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-
         [DllImport("user32.dll", SetLastError = true)]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmIsCompositionEnabled(out bool pfEnabled);
@@ -72,13 +63,7 @@ namespace FoyerApp
         private const int GWL_EXSTYLE = -20;
         private const int GWL_STYLE = -16;
         private const int WS_EX_TRANSPARENT = 0x00000020;
-        private const int WS_EX_LAYERED = 0x80000;
-        private const int WS_POPUP = unchecked((int)0x80000000);
-        private const int WS_VISIBLE = 0x10000000;
-
         // SetWindowPos flags
-        private static readonly IntPtr HWND_TOP = new IntPtr(0);
-        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
         private const uint SWP_NOSIZE = 0x0001;
@@ -89,10 +74,6 @@ namespace FoyerApp
 
         private const int WS_CAPTION = 0x00C00000;   // WS_BORDER | WS_DLGFRAME
         private const int WS_THICKFRAME = 0x00040000;
-
-        // ShowWindow commands
-        private const int SW_MAXIMIZE = 3;
-        private const int SW_RESTORE = 9;
 
         #endregion
 
@@ -114,7 +95,6 @@ namespace FoyerApp
         private readonly StringBuilder _windowTitleBuffer = new StringBuilder(512);
 
         // 透明區域定義（相對於 WPF 視窗）
-        private Rect _transparentRegion = new Rect(0, 0, 800, 600);
 
         public event EventHandler<string>? StatusChanged;
 
@@ -372,52 +352,6 @@ namespace FoyerApp
         }
 
         /// <summary>
-        /// 啟動 UE 程式
-        /// </summary>
-        public bool StartUEApplication(string uePath)
-        {
-            try
-            {
-                if (!System.IO.File.Exists(uePath))
-                {
-                    RaiseStatus($"❌ UE 執行檔不存在: {uePath}");
-                    return false;
-                }
-
-                var processInfo = new ProcessStartInfo
-                {
-                    FileName = uePath,
-                    UseShellExecute = true,
-                    WorkingDirectory = System.IO.Path.GetDirectoryName(uePath)
-                };
-
-                Process.Start(processInfo);
-                RaiseStatus("🚀 正在啟動 UE...");
-
-                // 先等待數秒讓 UE 有時間建立視窗（部分機台較慢）
-                System.Threading.Thread.Sleep(2000);
-
-                // 再輪詢等待視窗出現（每 500ms 檢查一次，最多約 20 秒）
-                for (int i = 0; i < 40; i++)
-                {
-                    System.Threading.Thread.Sleep(500);
-                    if (FindUEWindow())
-                    {
-                        return true;
-                    }
-                }
-
-                RaiseStatus("⚠️ UE 已啟動但未找到視窗（可稍後在「Debug 工具」中手動「尋找 UE 視窗」）");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                RaiseStatus($"❌ 啟動 UE 失敗: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
         /// 啟用透明視窗模式
         /// </summary>
         public bool Enable()
@@ -458,18 +392,6 @@ namespace FoyerApp
         {
             _isEnabled = false;
             RaiseStatus("⏹️ UE 視窗對齊已停用");
-        }
-
-        /// <summary>
-        /// 設定透明區域（相對於 WPF 視窗的座標）
-        /// </summary>
-        public void SetTransparentRegion(Rect region)
-        {
-            _transparentRegion = region;
-            if (_isEnabled)
-            {
-                SyncUEWindowPosition();
-            }
         }
 
         /// <summary>
@@ -579,54 +501,6 @@ namespace FoyerApp
         }
 
         /// <summary>
-        /// 取得透明區域的螢幕座標
-        /// </summary>
-        private RECT GetTransparentRegionScreenCoords()
-        {
-            // 取得 DPI 縮放比例
-            var dpiScale = VisualTreeHelper.GetDpi(_wpfWindow);
-
-            // WPF 視窗的螢幕位置
-            var wpfLeft = _wpfWindow.Left;
-            var wpfTop = _wpfWindow.Top;
-
-            // 透明區域的螢幕座標
-            var screenLeft = (int)(wpfLeft + _transparentRegion.Left * dpiScale.DpiScaleX);
-            var screenTop = (int)(wpfTop + _transparentRegion.Top * dpiScale.DpiScaleY);
-            var screenRight = (int)(wpfLeft + (_transparentRegion.Left + _transparentRegion.Width) * dpiScale.DpiScaleX);
-            var screenBottom = (int)(wpfTop + (_transparentRegion.Top + _transparentRegion.Height) * dpiScale.DpiScaleY);
-
-            return new RECT
-            {
-                Left = screenLeft,
-                Top = screenTop,
-                Right = screenRight,
-                Bottom = screenBottom
-            };
-        }
-
-        /// <summary>
-        /// 確保視窗層級正確（內部用）
-        /// </summary>
-        private void EnsureWindowOrder()
-        {
-            if (_ueWindowHandle == IntPtr.Zero || _wpfWindowHandle == IntPtr.Zero)
-                return;
-
-            try
-            {
-                SetWindowPos(_ueWindowHandle, HWND_BOTTOM, 0, 0, 0, 0,
-                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                SetWindowPos(_wpfWindowHandle, HWND_TOPMOST, 0, 0, 0, 0,
-                            SWP_NOMOVE | SWP_NOSIZE);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"⚠️ 設定視窗層級失敗: {ex.Message}");
-            }
-        }
-
-        /// <summary>
         /// 將外部視窗置於主視窗後方（主視窗會蓋住它）。
         /// 做法：將主視窗暫時設為 TOPMOST 帶到最前，再將主視窗改為 NOTOPMOST（維持在外部視窗前方）。
         /// </summary>
@@ -698,31 +572,6 @@ namespace FoyerApp
         }
 
         /// <summary>
-        /// 檢查滑鼠是否在透明區域內
-        /// </summary>
-        public bool IsMouseInTransparentRegion(Point mousePosition)
-        {
-            return _transparentRegion.Contains(mousePosition);
-        }
-
-        /// <summary>
-        /// 動態切換滑鼠穿透（根據滑鼠位置）
-        /// </summary>
-        public void UpdateMousePassthrough(Point mousePosition)
-        {
-            bool shouldPassthrough = IsMouseInTransparentRegion(mousePosition);
-
-            if (shouldPassthrough && !_isMousePassthroughEnabled)
-            {
-                EnableMousePassthrough();
-            }
-            else if (!shouldPassthrough && _isMousePassthroughEnabled)
-            {
-                DisableMousePassthrough();
-            }
-        }
-
-        /// <summary>
         /// 將焦點轉移到 UE 視窗
         /// </summary>
         public void FocusUEWindow()
@@ -731,22 +580,6 @@ namespace FoyerApp
             {
                 SetForegroundWindow(_ueWindowHandle);
             }
-        }
-
-        /// <summary>
-        /// 取得 UE 視窗資訊
-        /// </summary>
-        public string GetUEWindowInfo()
-        {
-            if (_ueWindowHandle == IntPtr.Zero)
-                return "UE 視窗未初始化";
-
-            if (GetWindowRect(_ueWindowHandle, out RECT rect))
-            {
-                return $"UE 視窗: ({rect.Left}, {rect.Top}) - ({rect.Right}, {rect.Bottom}) | 大小: {rect.Right - rect.Left}x{rect.Bottom - rect.Top}";
-            }
-
-            return "無法取得視窗資訊";
         }
 
         private void RaiseStatus(string message)

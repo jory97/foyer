@@ -533,31 +533,6 @@ namespace FoyerApp
             return fallbackUrl;
         }
 
-        /// <summary>
-        /// 顯示連線狀態對話框
-        /// </summary>
-        private void ShowConnectionStatusDialog()
-        {
-            var message = "系統狀態報告\n\n";
-            message += $"WebView2 (Chrome):  {(_isWebViewReady ? "✅ 就緒" : "❌ 未就緒")}\n";
-            message += $"麥克風連線:        {(_isMicrophoneConnected ? "✅ 已連接" : "❌ 未連接")}\n";
-            message += $"喇叭連線:          {(_isSpeakerConnected ? "✅ 已連接" : "❌ 未連接")}\n";
-            message += $"攝像頭連線:        {(_isCameraConnected ? "✅ 已連接" : "❌ 未連接")}\n";
-            message += $"Foyer Player:       {(_isFoyerPlayerRunning ? "✅ 運行中" : "⚠️ 手動模式")}\n";
-            
-            int connectedCount = 0;
-            if (_isWebViewReady) connectedCount++;
-            if (_isMicrophoneConnected) connectedCount++;
-            if (_isSpeakerConnected) connectedCount++;
-            if (_isCameraConnected) connectedCount++;
-            if (_isFoyerPlayerRunning) connectedCount++;
-            
-            message += $"\n總計: {connectedCount}/5 個組件就緒";
-            
-            var icon = connectedCount == 5 ? MessageBoxImage.Information : MessageBoxImage.Warning;
-            MessageBox.Show(message, "Foyer 狀態", MessageBoxButton.OK, icon);
-        }
-
         #endregion
 
         /// <summary>
@@ -1144,7 +1119,6 @@ namespace FoyerApp
         }
 
 
-        private void NavigateButton_Click(object sender, RoutedEventArgs e) => NavigateToUrl();
         private void RefreshButton_Click(object sender, RoutedEventArgs e) => RefreshWebView();
         private void UrlTextBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) NavigateToUrl(); }
 

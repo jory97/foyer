@@ -64,18 +64,12 @@ namespace FoyerApp
         [DllImport("dxva2.dll", SetLastError = true)]
         private static extern bool SetMonitorContrast(IntPtr hMonitor, uint dwNewContrast);
 
-        [DllImport("dxva2.dll", SetLastError = true)]
-        private static extern bool DestroyPhysicalMonitor(IntPtr hMonitor);
-
         #endregion
 
         #region Win32 - Gamma Ramp (GDI32)
 
         [DllImport("gdi32.dll")]
         private static extern bool SetDeviceGammaRamp(IntPtr hdc, ref GAMMA_RAMP lpRamp);
-
-        [DllImport("gdi32.dll")]
-        private static extern bool GetDeviceGammaRamp(IntPtr hdc, ref GAMMA_RAMP lpRamp);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
         private struct GAMMA_RAMP
