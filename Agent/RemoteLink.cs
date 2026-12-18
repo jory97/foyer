@@ -40,6 +40,8 @@ namespace FoyerApp
 
         public void Start() => _ = Task.Run(RunAsync);
 
+        public bool Connected => _ws?.State == WebSocketState.Open;
+
         private async Task RunAsync()
         {
             var delay = TimeSpan.FromSeconds(1);

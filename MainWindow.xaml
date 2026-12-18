@@ -120,6 +120,28 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- 視窗按鈕（最小化／最大化／關閉）：滿版高度，hover 顏色由 Tag 指定 -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FDF1DC"/>
+            <Setter Property="Tag" Value="#33476F"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ChromeIconPath" TargetType="Path">
             <Setter Property="Width" Value="18"/>
             <Setter Property="Height" Value="18"/>
@@ -212,11 +234,10 @@
                     </StackPanel>
                 </Button>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="MinimizeButton_Click" ToolTip="最小化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0,5.5 L10,5.5"/></Button>
-                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="MaximizeButton_Click" ToolTip="最大化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z"/></Button>
-                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="CloseButton_Click" ToolTip="關閉">
+                    <Button Style="{StaticResource CaptionButton}" Click="MinimizeButton_Click" ToolTip="最小化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0,5.5 L10,5.5"/></Button>
+                    <Button Style="{StaticResource CaptionButton}" Click="MaximizeButton_Click" ToolTip="最大化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z"/></Button>
+                    <Button Style="{StaticResource CaptionButton}" Click="CloseButton_Click" ToolTip="關閉" Tag="#E5534B">
                         <Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0,0 L10,10 M10,0 L0,10"/>
-                        <Button.Style><Style TargetType="Button"><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#E5534B"/></Trigger></Style.Triggers></Style></Button.Style>
                     </Button>
                 </StackPanel>
             </Grid>

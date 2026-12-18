@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -55,6 +56,8 @@ namespace FoyerApp
 
         // 🎯 自動啟動的外部應用程式名稱（關閉時依此名稱找到並結束程式）
         private string? _launchedExternalProcessName = null;
+        private bool _stoppingExternalApp;
+        private readonly List<DateTime> _externalAppRestarts = new();
 
         // 🎯 滑鼠穿透控制浮動視窗（Kiosk 無鍵盤時點擊停用穿透）
         private PassthroughControlWindow? _passthroughControlWindow = null;
@@ -201,6 +204,7 @@ namespace FoyerApp
                     // 訂閱視訊幀事件
                     _cameraControllerOpenCV.FrameReceived += (s, frame) =>
                     {
+                        _presence?.OnFrame(frame);
                         CameraPreviewImage.Source = frame;
                         if (NoCameraText.Visibility == Visibility.Visible)
                         {
@@ -656,6 +660,8 @@ namespace FoyerApp
                 }
 
                 string processName = Path.GetFileNameWithoutExtension(exePath);
+                bool autoRestart = launchApp.TryGetProperty("AutoRestart", out var ar) && ar.ValueKind == JsonValueKind.True;
+                _stoppingExternalApp = false;
                 // 不論是否由本程式啟動，關閉主程式時都會一併結束此名稱的程序（同步開關）
                 _launchedExternalProcessName = processName;
 
@@ -663,6 +669,7 @@ namespace FoyerApp
                 if (existing.Length > 0)
                 {
                     Console.WriteLine($"   ℹ️ {processName} 已在執行中 (PID: {existing[0].Id})，跳過啟動；關閉主程式時將一併結束");
+                    WatchExternalApp(existing[0], autoRestart);
                     // 程序已在執行中，自動尋找視窗並推到底層（避免覆蓋 WebView）
                     _ = Dispatcher.InvokeAsync(async () =>
                     {
@@ -700,7 +707,7 @@ namespace FoyerApp
                     WorkingDirectory = Path.GetDirectoryName(exePath) ?? ""
                 };
 
-                Process.Start(startInfo);
+                WatchExternalApp(Process.Start(startInfo), autoRestart);
                 Console.WriteLine($"   ✅ 已啟動外部應用程式: {exePath} (程序名稱: {processName})");
 
                 // 外部程式後開會搶到最上層，多次延遲將主視窗帶回最前，同時自動將外部視窗推到底層
@@ -739,8 +746,41 @@ namespace FoyerApp
         /// 同步關閉自動啟動的外部應用程式。以程序名稱搜尋並結束所有同名程序（含子程序），
         /// 等待每個程序確實結束後才繼續，確保主程式關閉前外部程式已完全終止。
         /// </summary>
+        /// <summary>
+        /// Watchdog: when the overlay app exits without Foyer stopping it, raise app.exited and, with LaunchApp.AutoRestart,
+        /// start it again (at most 3 times in 10 minutes, then app.restart_gave_up).
+        /// ponytail: watches the started process; a launcher exe that spawns the real app and exits reads as a crash.
+        /// </summary>
+        private void WatchExternalApp(Process? proc, bool autoRestart)
+        {
+            if (proc == null) return;
+            try { proc.EnableRaisingEvents = true; } catch { return; } // no access to a process started elsewhere
+            proc.Exited += (_, _) => Dispatcher.InvokeAsync(async () =>
+            {
+                if (_stoppingExternalApp || !IsLoaded) return;
+                string app = _launchedExternalProcessName ?? "";
+                int? exitCode = null;
+                try { exitCode = proc.ExitCode; } catch { }
+                EmitEvent("app.exited", new JsonObject { ["app"] = app, ["exitCode"] = exitCode });
+                if (!autoRestart) return;
+
+                _externalAppRestarts.RemoveAll(t => t < DateTime.Now.AddMinutes(-10));
+                if (_externalAppRestarts.Count >= 3)
+                {
+                    EmitEvent("app.restart_gave_up", new JsonObject { ["app"] = app, ["restartsIn10Min"] = _externalAppRestarts.Count });
+                    return;
+                }
+                _externalAppRestarts.Add(DateTime.Now);
+                await Task.Delay(3000);
+                if (_stoppingExternalApp || !IsLoaded) return;
+                LaunchExternalApp();
+                EmitEvent("app.restarted", new JsonObject { ["app"] = app, ["attempt"] = _externalAppRestarts.Count });
+            });
+        }
+
         private void KillExternalApp()
         {
+            _stoppingExternalApp = true;
             if (string.IsNullOrEmpty(_launchedExternalProcessName)) return;
 
             try
@@ -1659,6 +1699,7 @@ namespace FoyerApp
             animation.Completed += (_, _) =>
             {
                 ControlPanel.Visibility = Visibility.Collapsed;
+                WebView.Margin = new Thickness(0);
                 _isPanelVisible = false;
                 _isAnimating = false;
                 UpdateSystemStatusSummary();
@@ -1672,6 +1713,8 @@ namespace FoyerApp
             if (_isAnimating || _isPanelVisible) return;
             _isAnimating = true;
             ControlPanel.Visibility = Visibility.Visible;
+            // WebView2 is a native child window and always paints over WPF content (airspace), so make room for the panel.
+            WebView.Margin = new Thickness(0, 0, ControlPanel.Width, 0);
             ControlPanelTranslateTransform.BeginAnimation(TranslateTransform.XProperty, null);
             ControlPanelTranslateTransform.X = 780;
             _isPanelVisible = true;
@@ -1703,6 +1746,7 @@ namespace FoyerApp
             ClosePassthroughControlWindow();
             KillExternalApp();
             _remote?.Dispose();
+            _appTools?.Dispose();
             _agent?.Dispose();
             base.OnClosed(e);
         }

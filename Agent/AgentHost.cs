@@ -68,6 +68,21 @@ namespace FoyerApp
 
         public void Register(AgentTool tool) => _tools[tool.Name] = tool;
 
+        public IEnumerable<string> Names => _tools.Keys;
+
+        /// <summary>Records a Foyer event (presence.changed, app.exited...) in the audit log, which also syncs it to the management server.</summary>
+        public void Event(string name, JsonObject data) => Audit(new JsonObject
+        {
+            ["time"] = DateTime.Now.ToString("o"),
+            ["principal"] = "system",
+            ["tool"] = name,
+            ["args"] = data.DeepClone(),
+            ["decision"] = "event",
+            ["ok"] = true,
+            ["error"] = null,
+            ["durationMs"] = 0,
+        });
+
         /// <summary>Asks a human to approve a call (principal, tool, args). Set while the operator console is connected.</summary>
         public Func<string, AgentTool, JsonElement, Task<bool>>? Confirmer { get; set; }
 

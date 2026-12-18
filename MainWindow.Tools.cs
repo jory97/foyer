@@ -18,9 +18,25 @@ namespace FoyerApp
         private AgentHost? _agent;
         private RemoteLink? _remote;
         private Assistant? _assistant;
+        private AppToolPipe? _appTools;
+        private Presence? _presence;
+        private string? _llmUrl;
         private string[] _contentToolOrigins = Array.Empty<string>();
         private readonly Dictionary<int, TaskCompletionSource<JsonElement>> _pendingContentCalls = new(); // UI thread only
         private int _contentCallSeq;
+
+        /// <summary>
+        /// Foyer events (presence.changed, app.exited, app.restarted...): to the page as window.onCSharpMessage({event, ...}),
+        /// and to the audit log, which also reaches the management server console.
+        /// </summary>
+        private void EmitEvent(string name, JsonObject data)
+        {
+            Console.WriteLine($"   📣 {name} {data.ToJsonString(AgentHost.Json)}");
+            _agent?.Event(name, data);
+            var msg = (JsonObject)data.DeepClone();
+            msg["event"] = name;
+            _jsBridge?.Emit(msg.ToJsonString(AgentHost.Json));
+        }
 
         /// <summary>Starts the agent layer when appsettings.json has an "Agent" section; otherwise does nothing.</summary>
         private void InitializeAgent()
@@ -56,6 +72,7 @@ namespace FoyerApp
                 {
                     var bridge = _jsBridge;
                     _assistant = new Assistant(_agent, asst);
+                    _llmUrl = asst.TryGetProperty("LlmUrl", out var lu) ? lu.GetString() : "http://localhost:11434/v1";
                     // Tell the page (e.g. an avatar) what the assistant is doing: window.onCSharpMessage({event:"assistant", state, ...}).
                     _assistant.StateChanged += (state, details) =>
                     {
@@ -67,6 +84,26 @@ namespace FoyerApp
                     bridge.ListenHandler = _assistant.ListenAsync;
                     Console.WriteLine("   🗣️ 內建 agent 已啟用");
                     _ = Task.Run(_assistant.WarmUpAsync); // off the UI thread: first HTTP call can stall on proxy detection
+                }
+
+                if (cfg.TryGetProperty("AppTools", out var apps) && apps.TryGetProperty("Enabled", out var apen) && apen.GetBoolean())
+                {
+                    _appTools = new AppToolPipe(_agent);
+                    _appTools.Start();
+                    Console.WriteLine($"   🔌 外部程式工具：\\\\.\\pipe\\{AppToolPipe.PipeName}");
+                }
+
+                if (cfg.TryGetProperty("Presence", out var pres) && pres.TryGetProperty("Enabled", out var pen) && pen.GetBoolean())
+                {
+                    _presence = new Presence(pres); // fed by the camera preview (MainWindow.xaml.cs FrameReceived)
+                    _presence.Changed += (present, faces) => Dispatcher.InvokeAsync(() =>
+                    {
+                        EmitEvent("presence.changed", new JsonObject { ["present"] = present, ["faces"] = faces });
+                        if (_assistant == null) return;
+                        if (!present) _assistant.Forget();
+                        else if (_assistant.WakeOnPresence) _ = _assistant.WakeAsync();
+                    });
+                    Console.WriteLine("   👀 人員偵測已啟用（本機處理，不保存畫面）");
                 }
 
                 if (cfg.TryGetProperty("Remote", out var remote) && remote.TryGetProperty("Enabled", out var ren) && ren.GetBoolean())
@@ -102,6 +139,43 @@ namespace FoyerApp
                 speakerVolume = _speakerController == null ? null : await _speakerController.GetVolumeAsync(),
                 speakerMuted = _speakerController == null ? null : await _speakerController.GetMuteAsync(),
                 micVolume = _microphoneController == null ? null : await _microphoneController.GetVolumeAsync(),
+            });
+            Tool("system_diagnose", "low", "Self-check: web content, devices, overlay app, local model, management server, camera frames, disk space. Each check has ok and detail.", "", async _ =>
+            {
+                var checks = new List<(string Name, bool Ok, string Detail)>();
+                void Check(string name, bool ok, string detail) => checks.Add((name, ok, detail));
+
+                Check("webview", _isWebViewReady, WebView.CoreWebView2?.Source ?? "not ready");
+                Check("microphone", _isMicrophoneConnected, _isMicrophoneConnected ? "connected" : "not found");
+                Check("speaker", _isSpeakerConnected, _isSpeakerConnected ? "connected" : "not found");
+                Check("camera", _isCameraConnected, _isCameraConnected ? "connected" : "not found");
+                if (_launchedExternalProcessName != null)
+                {
+                    bool running = Process.GetProcessesByName(_launchedExternalProcessName).Length > 0;
+                    Check("overlay_app", running, running ? $"{_launchedExternalProcessName} running" : $"{_launchedExternalProcessName} not running");
+                }
+                if (_llmUrl != null)
+                {
+                    try
+                    {
+                        using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+                        using var res = await http.GetAsync(_llmUrl.TrimEnd('/') + "/models");
+                        Check("local_model", res.IsSuccessStatusCode, $"{_llmUrl} → HTTP {(int)res.StatusCode}");
+                    }
+                    catch (Exception ex) { Check("local_model", false, $"{_llmUrl} unreachable: {ex.Message}"); }
+                }
+                if (_remote != null) Check("management_server", _remote.Connected, _remote.Connected ? "connected" : "not connected (retrying)");
+                if (_presence != null)
+                {
+                    double age = (DateTime.Now - _presence.LastFrame).TotalSeconds;
+                    Check("camera_frames", age < 5, _presence.LastFrame == DateTime.MinValue ? "no frames yet" : $"last frame {age:0.0}s ago");
+                }
+                if (_appTools != null) Check("app_tools", true, "connected: " + (string.Join(", ", _appTools.ConnectedApps) is { Length: > 0 } a ? a : "none"));
+                var drive = new DriveInfo(Path.GetPathRoot(AppDomain.CurrentDomain.BaseDirectory)!);
+                double freeGb = drive.AvailableFreeSpace / 1024d / 1024 / 1024;
+                Check("disk", freeGb >= 1, $"{freeGb:0.0} GB free");
+
+                return new { ok = checks.All(c => c.Ok), checks = checks.Select(c => new { name = c.Name, ok = c.Ok, detail = c.Detail }) };
             });
             Tool("system_logs", "medium", "Last N lines of today's agent audit log.", "lines:integer?", a =>
                 Task.FromResult<object?>(agent.ReadAudit(OptInt(a, "lines", 50, 1, 500))));

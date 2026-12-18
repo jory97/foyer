@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 狀態 | 草案（討論用） |
-| 版本 | 0.5（第 1–3 階段、第 4 階段的內建 agent 已實作） |
+| 版本 | 0.6（第 1–4 階段已實作） |
 | 日期 | 2026-12-18 |
 | 適用版本 | Foyer 3.1.11 之後 |
 
@@ -106,6 +106,7 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
 | 工具 | 說明 | 來源（現有程式） | risk |
 |---|---|---|---|
 | `system_status` | 裝置連線、目前網址、外部程式是否執行、音量、版本 | `MainWindow` 狀態欄位、各 controller | low |
+| `system_diagnose` | 自我診斷：網頁、麥克風、喇叭、攝像頭、外部程式、本機模型、管理伺服器、攝像頭畫面、磁碟空間，逐項回報 ok 與說明 | 各狀態欄位、`Agent.Assistant.LlmUrl` 的 `/models` | low |
 | `system_logs` | 今日稽核紀錄最後 N 筆（預設 50，上限 500） | `AgentHost.ReadAudit` | medium |
 | `system_screenshot` | 擷取網頁畫面（PNG，不含外部程式視窗） | `CoreWebView2.CapturePreviewAsync` | high |
 | `device_rescan` | 重新偵測麥克風、喇叭、攝像頭 | `RescanDevicesAsync`（與「重新整理」按鈕共用） | low |
@@ -121,7 +122,16 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
 
 所有參數在 Foyer 端驗證型別與範圍，不合格直接回傳錯誤，不會自動修正。
 
-**事件（不是工具）**：`presence.changed`（有人靠近或離開）、`device.changed`（裝置插拔）、`app.exited`（外部程式結束）。事件由 Foyer 主動推送給已連線的大腦，用來觸發喚醒或自我診斷。攝像頭只送事件，不送原始畫面（見第 10 節）。
+**事件（不是工具，已實作）**：Foyer 主動送出，同時送到網頁（`window.onCSharpMessage({event, ...})`）與稽核紀錄（`principal: "system"`、`decision: "event"`），稽核紀錄會同步到管理伺服器的管理台。攝像頭只送事件，不送原始畫面（見第 10 節）。
+
+| 事件 | 內容 | 來源 |
+|---|---|---|
+| `presence.changed` | `present`、`faces` | `Agent/Presence.cs`：從 Foyer 已在擷取的攝像頭畫面，每 `SampleMs`（預設 500 毫秒）取一張，用 Windows 內建臉部偵測（`Windows.Media.FaceAnalysis`）在本機判斷。臉寬小於畫面 `MinFaceRatio`（預設 0.08）視為遠處路人不計；連續 `AbsentSeconds`（預設 5 秒）沒看到臉才算離開。設定 `Agent.Presence`，預設關閉 |
+| `app.exited` | `app`、`exitCode` | 外部程式非 Foyer 關閉而結束 |
+| `app.restarted` | `app`、`attempt` | `LaunchApp.AutoRestart: true` 時 3 秒後自動重啟 |
+| `app.restart_gave_up` | `app` | 10 分鐘內已重啟 3 次，不再重啟，等人處理 |
+
+`device.changed`（裝置插拔）尚未實作；需要時可呼叫 `device_rescan` 或 `system_diagnose`。
 
 ### 6.2 內容工具（網頁宣告，已實作）
 
@@ -164,7 +174,17 @@ chrome.webview.addEventListener("message", async (e) => {
 
 ### 6.3 外部程式工具
 
-外部程式（UE、Unity、播放器、自家程式）透過本機 named pipe `\\.\pipe\foyer-tools` 用 JSON-RPC 2.0 登記與回應，格式與內容工具相同，名稱前綴為 `app.<程式名>.`，例如 `app_avatar_play_gesture`。第一版先不做，保留介面。
+已實作（`Agent/AppToolPipe.cs`，設定 `Agent.AppTools.Enabled`，預設關閉）。外部程式（UE、Unity、播放器、自家程式）連到本機 named pipe `\\.\pipe\foyer-tools`，每行一則 JSON-RPC 2.0 訊息：
+
+```
+程式 → Foyer  {"jsonrpc":"2.0","id":1,"method":"tools/register","params":{"app":"avatar","tools":[{"name":"wave","description":"...","risk":"low","inputSchema":{...}}]}}
+Foyer → 程式  {"jsonrpc":"2.0","id":"f1","method":"tools/call","params":{"name":"wave","arguments":{...}}}
+程式 → Foyer  {"jsonrpc":"2.0","id":"f1","result":...}   或   {"jsonrpc":"2.0","id":"f1","error":{"message":"..."}}
+```
+
+- 工具名稱為 `app_<app>_<name>`，例如 `app_avatar_wave`；`app` 只能是 1–24 個小寫英數。與核心工具撞名的 `app`（例如 `sync` 會撞到 `app_sync_window`）會被拒絕。
+- 這些工具跟其他工具一樣經過權限檢查、確認與稽核；程式斷線後工具立即移除；每次呼叫 10 秒逾時。
+- pipe 只接受與 Foyer 相同的 Windows 使用者連線（`PipeOptions.CurrentUserOnly`）。
 
 ## 7. 權限模型
 
@@ -289,7 +309,8 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 - 一輪最多 `MaxToolRounds` 次工具呼叫；距上一句超過 `IdleSeconds` 秒就清掉對話記憶。錄音只在記憶體中，不寫入磁碟。
 - 模型跑在本機，斷網不影響內建 agent。
 - 實測（RTX 5060 Laptop 8 GB、Ollama 0.40、`qwen2.5:7b`）：模型常駐時，每輪對話含工具呼叫約 0.5 秒；開機冷啟動時，第一個問題約 10 秒；該模型第一次從磁碟載入約 2 分鐘。
-- 尚未實作：presence 自動喚醒、喚醒詞（目前由網頁按鈕呼叫 `Listen()`）。
+- 訪客靠近自動喚醒：`Agent.Presence.Enabled` 且 `Assistant.WakeOnPresence: true` 時，`presence.changed` 變成有人就先說 `Greeting`（有設定才說），再聽一句話（需要 `SttUrl`）；訪客離開就清掉對話記憶。
+- 尚未實作：喚醒詞。
 
 ## 12. 失敗與降級
 
@@ -298,7 +319,7 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 | 斷網 | 本機工具與內建 agent（本機模型）照常；遠端連線排隊重連 |
 | 網頁未登記工具 | `content_*` 呼叫回傳「工具不存在」 |
 | 工具逾時 | 回傳錯誤並寫入稽核，不重試（由大腦決定） |
-| 外部程式當掉 | 推送 `app.exited` 事件；若設定允許，維運 agent 可自動呼叫 `app_launch` |
+| 外部程式當掉 | 推送 `app.exited`；`LaunchApp.AutoRestart: true` 時自動重啟並推送 `app.restarted`，10 分鐘內超過 3 次就推送 `app.restart_gave_up` 並停止重啟 |
 | 確認請求無人回應 | 逾時視為拒絕 |
 
 ## 13. 現有程式需要的調整
@@ -318,7 +339,7 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 | 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄。**已完成**，驗證腳本：`scripts/mcp-smoke.ps1` |
 | 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效。**已完成**，同一支 `scripts/mcp-smoke.ps1` 驗證 |
 | 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行。**已完成**，驗證腳本：`scripts/hub-smoke.ps1`（一台伺服器加兩台機台） |
-| 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知。內建 agent **已完成**（本機模型，`scripts/mcp-smoke.ps1` 以模擬模型伺服器驗證工具迴圈）；外部程式工具、presence、自我診斷未做 |
+| 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知。**已完成**，`scripts/mcp-smoke.ps1` 驗證內建 agent 工具迴圈（模擬模型）、外部程式工具、當掉重啟、`system_diagnose`；presence 只能在現場實測 |
 
 ## 15. 待決問題
 

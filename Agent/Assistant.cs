@@ -31,7 +31,7 @@ namespace FoyerApp
         private readonly List<JsonObject> _history = new();
         private DateTime _lastTurn = DateTime.MinValue;
 
-        private readonly string _llmUrl, _model, _apiKey, _sttUrl, _sttModel, _language, _voice, _systemPrompt;
+        private readonly string _llmUrl, _model, _apiKey, _sttUrl, _sttModel, _language, _voice, _systemPrompt, _greeting;
         private readonly bool _speak, _toTraditional;
         private readonly JsonNode? _keepAlive;
         private readonly int _maxToolRounds, _idleSeconds;
@@ -60,6 +60,8 @@ namespace FoyerApp
             // Ollama: how long the model stays loaded (-1 = forever) so visitors never wait for a cold load.
             _keepAlive = c.TryGetProperty("KeepAlive", out var ka) ? JsonNode.Parse(ka.GetRawText()) : null;
             _speak = !c.TryGetProperty("Speak", out var sp) || sp.ValueKind != JsonValueKind.False;
+            _greeting = S("Greeting", "");
+            WakeOnPresence = c.TryGetProperty("WakeOnPresence", out var wp) && wp.ValueKind == JsonValueKind.True;
             _maxToolRounds = I("MaxToolRounds", 5);
             _idleSeconds = I("IdleSeconds", 60);
             _speechLevel = c.TryGetProperty("SpeechLevel", out var lv) && lv.TryGetDouble(out var d) ? d : 0.02;
@@ -90,6 +92,36 @@ namespace FoyerApp
         }
 
         /// <summary>Records one utterance, transcribes it and answers. heard is null when nobody spoke.</summary>
+        /// <summary>Start a conversation when a visitor walks up (Agent.Presence): greet, then listen once.</summary>
+        public bool WakeOnPresence { get; }
+
+        public async Task WakeAsync()
+        {
+            if (!await _busy.WaitAsync(0)) return;
+            try
+            {
+                _history.Clear();
+                if (_greeting.Length > 0)
+                {
+                    _history.Add(new JsonObject { ["role"] = "assistant", ["content"] = _greeting });
+                    _lastTurn = DateTime.Now;
+                    Notify("speaking", new JsonObject { ["reply"] = _greeting });
+                    if (_speak) await SpeakAsync(_greeting);
+                    Notify("idle", new JsonObject { ["reply"] = _greeting });
+                }
+            }
+            catch (Exception ex) { Notify("idle", new JsonObject { ["error"] = ex.Message }); }
+            finally { _busy.Release(); }
+            if (_sttUrl.Length > 0)
+                try { await ListenAsync(); } catch { /* already reported through StateChanged */ }
+        }
+
+        /// <summary>The visitor left: drop the conversation.</summary>
+        public void Forget()
+        {
+            if (_busy.Wait(0)) try { _history.Clear(); } finally { _busy.Release(); }
+        }
+
         public async Task<(string? Heard, string? Reply)> ListenAsync()
         {
             if (string.IsNullOrEmpty(_sttUrl)) throw new InvalidOperationException("Assistant.SttUrl is not set");

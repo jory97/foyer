@@ -1,5 +1,12 @@
 <p align="center"><img src="Docs/assets/wordmark.png" alt="Foyer" width="420"></p>
 
+## 介面
+
+![Foyer 主畫面](Docs/assets/ui-main.png)
+
+![控制中心](Docs/assets/ui-control-center.png)
+
+
 # Foyer - 桌面應用程式
 
 這是一個使用 C# WPF 開發的桌面應用程式，主要功能包括：
@@ -257,3 +264,9 @@ Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/
 2. Windows 設定 → 時間與語言 → 語音，安裝中文語音（朗讀用）。
 3. `appsettings.json` 設定 `Agent.Assistant.Enabled: true`、`LlmUrl`、`Model`，並在 `SystemPrompt` 寫入案場的真實資訊（地點、服務、時間），否則小模型會自己編。`KeepAlive: -1` 讓模型常駐 GPU；`ToTraditional` 把混入的簡體字轉成繁體。
 4. 網頁呼叫 `await chrome.webview.hostObjects.nativeHost.Ask("你好")` 或 `Listen()`，狀態由 `window.onCSharpMessage` 收到 `{event:"assistant", state}`。
+
+### 第 4 階段其餘功能
+
+- 外部程式工具：`Agent.AppTools.Enabled`，程式連 `\\.\pipe\foyer-tools` 登記 `app_<app>_<name>` 工具（格式見 `Docs/agent-design.md` §6.3）。
+- 人員偵測：`Agent.Presence.Enabled`，用 Windows 內建臉部偵測在本機判斷，推送 `presence.changed`；`Assistant.WakeOnPresence` 可在訪客靠近時打招呼並聆聽。
+- 自我診斷：`system_diagnose` 工具；`LaunchApp.AutoRestart` 讓外部程式當掉後自動重啟（10 分鐘內最多 3 次），並推送 `app.exited` / `app.restarted` 事件到網頁與管理台。
