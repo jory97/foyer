@@ -6,6 +6,8 @@
 
 ![控制中心](Docs/assets/ui-control-center.png)
 
+![管理伺服器管理台：多台機台、待確認的高風險操作、稽核與事件](Docs/assets/ui-hub-console.png)
+
 
 # Foyer - 桌面應用程式
 
