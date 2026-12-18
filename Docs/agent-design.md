@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 狀態 | 草案（討論用） |
-| 版本 | 0.1 |
+| 版本 | 0.2（第 1 階段已實作） |
 | 日期 | 2026-12-18 |
 | 適用版本 | Foyer 3.1.11 之後 |
 
@@ -60,7 +60,7 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
           │ principal = visitor                        │ principal = operator
           ▼                                            ▼
  ┌──────────────────────────── Foyer ─────────────────────────────┐
- │  介面層   JS bridge      本機 MCP（stdio / localhost）   遠端連線（機台主動往外連）│
+ │  介面層   JS bridge      本機 MCP（localhost HTTP）     遠端連線（機台主動往外連）│
  │              └──────────────┬──────────────┬──────────────┘          │
  │  工具層   工具登記表  →  權限檢查  →  人工確認（需要時） →  執行  →  稽核 log │
  │              ▲               ▲               ▲                          │
@@ -83,7 +83,7 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
 
 ```json
 {
-  "name": "audio.set_volume",
+  "name": "audio_set_volume",
   "description": "設定喇叭音量（0–100）",
   "inputSchema": {
     "type": "object",
@@ -95,28 +95,31 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
 }
 ```
 
-- `name`：`<群組>.<動作>`。內容工具一律以 `content.` 開頭，外部程式工具以 `app.<程式名>.` 開頭，避免與核心工具撞名。
+- `name`：`<群組>_<動作>`，只用英數與底線（Claude 等模型的工具名稱不接受點號）。內容工具一律以 `content_` 開頭，外部程式工具以 `app_<程式名>_` 開頭，避免與核心工具撞名。
 - `inputSchema`：JSON Schema，與 MCP 的工具格式一致，可直接對外開放。
 - `risk`：`low`（可逆、無隱私影響）、`medium`（影響畫面或服務）、`high`（重啟、改設定、涉及攝像頭影像）。權限設定可依 risk 統一要求確認。
 
-### 6.1 核心工具（第一版）
+### 6.1 核心工具（第一版，已實作）
 
-由現有程式包裝而成，不需要新增硬體能力。
+由現有程式包裝而成，實作在 `MainWindow.Tools.cs`。
 
 | 工具 | 說明 | 來源（現有程式） | risk |
 |---|---|---|---|
-| `system.status` | 回傳各裝置狀態、外部程式狀態、目前網址、版本 | `MainWindow.PrintConnectionStatus` 的資料 | low |
-| `system.logs` | 讀最近 N 筆 log 與稽核紀錄 | 新增（目前只寫 Console） | medium |
-| `system.screenshot` | 擷取目前畫面 | 新增（`CoreWebView2.CapturePreviewAsync`） | high |
-| `device.rescan` | 重新列舉麥克風、喇叭、攝像頭 | `LoadMicrophonesAsync` 等 | low |
-| `audio.list_devices` / `audio.select_device` | 喇叭清單與切換 | `SpeakerController` | low |
-| `audio.set_volume` / `audio.set_mute` | 喇叭音量、靜音 | `SpeakerController` | low |
-| `mic.list_devices` / `mic.select_device` / `mic.set_volume` | 麥克風清單、切換、音量 | `MicrophoneController` | low |
-| `camera.list` / `camera.set_enabled` | 攝像頭清單、啟用停用 | `CameraControllerV2` | medium |
-| `display.list` / `display.set_brightness` / `display.set_contrast` | 螢幕清單、亮度、對比 | `MonitorDisplayHelper` | low |
-| `web.navigate` / `web.reload` / `web.current_url` | 網頁導覽 | `MainWindow.NavigateToUrl` 等 | medium |
-| `app.launch` / `app.stop` | 啟動、關閉設定檔中的外部程式 | `LaunchApp`、`KillExternalApp` | high |
-| `app.sync_window` / `app.set_passthrough` | 外部程式視窗同步、滑鼠穿透 | `UEWindowManager` | medium |
+| `system_status` | 裝置連線、目前網址、外部程式是否執行、音量、版本 | `MainWindow` 狀態欄位、各 controller | low |
+| `system_logs` | 今日稽核紀錄最後 N 筆（預設 50，上限 500） | `AgentHost.ReadAudit` | medium |
+| `system_screenshot` | 擷取網頁畫面（PNG，不含外部程式視窗） | `CoreWebView2.CapturePreviewAsync` | high |
+| `device_rescan` | 重新偵測麥克風、喇叭、攝像頭 | `RescanDevicesAsync`（與「重新整理」按鈕共用） | low |
+| `audio_list_devices` / `audio_select_device` | 喇叭清單與切換 | `SpeakerController` | low |
+| `audio_set_volume` / `audio_set_mute` | 喇叭音量（0–100）、靜音 | `SpeakerController` | low |
+| `mic_list_devices` / `mic_select_device` / `mic_set_volume` | 麥克風清單、切換、音量 | `MicrophoneController` | low |
+| `camera_list` | 攝像頭清單與啟用狀態 | `CameraControllerV2` | low |
+| `camera_set_enabled` | 啟用／停用攝像頭（可能需要系統管理員權限） | `CameraControllerV2` | medium |
+| `display_list` / `display_set_brightness` / `display_set_contrast` | 螢幕清單、亮度、對比；未指定 `monitorId` 時套用全部 | `MonitorDisplayHelper` | low |
+| `web_navigate` / `web_reload` | 開啟網址或本機 .html、重新載入（目前網址在 `system_status`） | `NavigateToUrl`、`RefreshWebView` | medium / low |
+| `app_launch` / `app_stop` | 啟動、關閉 `LaunchApp` 設定的外部程式 | `LaunchExternalApp`、`KillExternalApp` | high |
+| `app_sync_window` / `app_set_passthrough` | 外部程式視窗同步、滑鼠穿透 | 視窗控制面板的按鈕邏輯 | medium |
+
+所有參數在 Foyer 端驗證型別與範圍，不合格直接回傳錯誤，不會自動修正。
 
 **事件（不是工具）**：`presence.changed`（有人靠近或離開）、`device.changed`（裝置插拔）、`app.exited`（外部程式結束）。事件由 Foyer 主動推送給已連線的大腦，用來觸發喚醒或自我診斷。攝像頭只送事件，不送原始畫面（見第 10 節）。
 
@@ -129,7 +132,7 @@ const host = chrome.webview.hostObjects.nativeHost;
 
 await host.RegisterTools(JSON.stringify([
   {
-    name: "content.show_product",
+    name: "content_show_product",
     description: "在畫面上顯示指定商品",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     risk: "low"
@@ -152,13 +155,13 @@ chrome.webview.addEventListener("message", async (e) => {
 規則：
 
 - 網頁換頁或重新載入時，該頁登記的工具全部失效，新頁需重新登記。
-- 網頁只能宣告 `content.*` 工具，不能覆寫核心工具。
+- 網頁只能宣告 `content_*` 工具，不能覆寫核心工具。
 - 網頁宣告的 `risk` 只是建議值；實際能否呼叫、是否需要確認，以權限設定為準。
 - 每次呼叫有逾時（預設 10 秒），逾時回傳錯誤。
 
 ### 6.3 外部程式工具
 
-外部程式（UE、Unity、播放器、自家程式）透過本機 named pipe `\\.\pipe\foyer-tools` 用 JSON-RPC 2.0 登記與回應，格式與內容工具相同，名稱前綴為 `app.<程式名>.`，例如 `app.avatar.play_gesture`。第一版先不做，保留介面。
+外部程式（UE、Unity、播放器、自家程式）透過本機 named pipe `\\.\pipe\foyer-tools` 用 JSON-RPC 2.0 登記與回應，格式與內容工具相同，名稱前綴為 `app.<程式名>.`，例如 `app_avatar_play_gesture`。第一版先不做，保留介面。
 
 ## 7. 權限模型
 
@@ -174,45 +177,43 @@ chrome.webview.addEventListener("message", async (e) => {
 
 ### 7.2 設定檔
 
-權限放在 `appsettings.json` 的 `Agent` 區段：
+權限放在 `appsettings.json` 的 `Agent` 區段。第 1 階段只有 `local-admin`（本機 MCP）會用到：
 
 ```json
 {
   "Agent": {
     "Policy": {
-      "visitor": {
-        "allow": ["content.*", "audio.set_volume", "web.navigate"],
-        "limits": {
-          "audio.set_volume": { "volume": { "max": 70 } },
-          "web.navigate": { "urlAllowlist": ["https://kiosk.example.com/*"] }
-        },
-        "rateLimitPerMinute": 30
-      },
-      "operator": {
-        "allow": ["*"],
-        "confirm": ["risk:high"]
-      },
-      "local-admin": {
-        "allow": ["*"]
-      }
+      "local-admin": { "allow": ["*"], "confirm": [] }
     },
-    "Mcp": { "Enabled": false, "Transport": "stdio" },
-    "Remote": { "Enabled": false, "ServerUrl": "", "DeviceId": "" },
-    "Assistant": { "Enabled": false, "Provider": "", "Model": "", "Wake": "presence" }
+    "Mcp": { "Enabled": false, "Port": 8765, "Token": "" }
   }
 }
 ```
 
-- `allow` 支援萬用字元；沒列到的一律拒絕。
-- `limits` 對參數加上限，超出時拒絕（不是自動夾到上限，避免 agent 誤以為成功）。
-- `confirm` 列出需要人確認的工具或 risk 等級。確認請求送到維運管理台，由人按同意後才執行；逾時視為拒絕。
+- `allow`：工具名稱，支援 `*` 萬用字元；沒列到的一律拒絕，也不會出現在 `tools/list`。
+- `confirm`：需要人確認的工具，可寫工具名稱或 `risk:high` 這類等級。**確認流程要到第 3 階段才有，在那之前列在 `confirm` 的工具一律拒絕。**
 - 沒有 `Agent` 區段時，整個 agent 功能關閉，Foyer 行為與現在相同。
+
+第 2 階段加入訪客時再擴充以下設定（尚未實作）：
+
+```json
+"visitor": {
+  "allow": ["content_*", "audio_set_volume", "web_navigate"],
+  "limits": {
+    "audio_set_volume": { "volume": { "max": 70 } },
+    "web_navigate": { "url": { "allow": ["https://kiosk.example.com/*"] } }
+  },
+  "rateLimitPerMinute": 30
+}
+```
+
+- `limits` 對參數加上限，超出時拒絕（不是自動夾到上限，避免 agent 誤以為成功）。
 
 ### 7.3 執行順序
 
 1. 介面收到呼叫，標上呼叫者身分。
 2. 查工具登記表，找不到就拒絕。
-3. 依權限設定檢查 `allow`、`limits`、速率限制。
+3. 依權限設定檢查 `allow`（第 2 階段起再加 `limits`、速率限制）。
 4. 需要確認的，送出確認請求並等待。
 5. 執行工具，套用逾時。
 6. 寫入稽核紀錄（不論成功、失敗、拒絕）。
@@ -222,10 +223,18 @@ chrome.webview.addEventListener("message", async (e) => {
 | 介面 | 呼叫者 | 協定 | 階段 |
 |---|---|---|---|
 | JS bridge | `visitor` | 現有 `nativeHost` 加上 `RegisterTools`、`CallTool`、`ListTools` | 第 2 階段 |
-| 本機 MCP | `local-admin` | MCP（stdio；之後可加 localhost HTTP） | 第 1 階段 |
+| 本機 MCP | `local-admin` | MCP Streamable HTTP，`http://localhost:8765/mcp`，只回 JSON、不開 SSE | 第 1 階段（已實作） |
 | 遠端連線 | `operator` | 機台主動連 WSS 到管理伺服器，伺服器以 JSON-RPC 下發工具呼叫 | 第 3 階段 |
 
-MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時再確認版本與穩定度。
+本機 MCP 用 .NET 內建的 `HttpListener` 實作（`Agent/AgentHost.cs`），只支援 `initialize`、`ping`、`tools/list`、`tools/call`，沒有加新套件。需要伺服器主動推播（第 4 階段的事件）時，再評估換成官方 C# SDK（NuGet `ModelContextProtocol`）。
+
+本機 MCP 的防護：只綁 `localhost`；帶有非本機 `Origin` 標頭的請求一律 403（防止網頁透過 DNS rebinding 呼叫）；設定 `Token` 後須帶 `Authorization: Bearer <Token>`。
+
+連線方式（以 Claude Code 為例，先把 `Agent.Mcp.Enabled` 設為 `true` 並啟動 Foyer）：
+
+```powershell
+claude mcp add --transport http foyer http://localhost:8765/mcp
+```
 
 遠端連線：
 
@@ -243,7 +252,7 @@ MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時�
 ## 10. 隱私
 
 - 攝像頭原始畫面預設**不離開機台**。對外只提供 `presence.changed` 這類事件，偵測在本機以 OpenCV 完成。
-- `system.screenshot` 屬於 `risk: high`，預設只開放給 `operator` 且需要確認。
+- `system_screenshot` 屬於 `risk: high`，預設只開放給 `operator` 且需要確認。
 - 若案場需要把影像送到雲端模型，須在權限設定中明確開啟，並由案場負責告知訪客。
 - 麥克風錄音只在內建 agent 對話期間存在記憶體中，不寫入磁碟。
 
@@ -268,9 +277,9 @@ MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時�
 | 狀況 | 行為 |
 |---|---|
 | 斷網 | 本機工具照常；遠端連線排隊重連；內建 agent 停用 |
-| 網頁未登記工具 | `content.*` 呼叫回傳「工具不存在」 |
+| 網頁未登記工具 | `content_*` 呼叫回傳「工具不存在」 |
 | 工具逾時 | 回傳錯誤並寫入稽核，不重試（由大腦決定） |
-| 外部程式當掉 | 推送 `app.exited` 事件；若設定允許，維運 agent 可自動呼叫 `app.launch` |
+| 外部程式當掉 | 推送 `app.exited` 事件；若設定允許，維運 agent 可自動呼叫 `app_launch` |
 | 確認請求無人回應 | 逾時視為拒絕 |
 
 ## 13. 現有程式需要的調整
@@ -280,15 +289,15 @@ MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時�
 | `UEWindowManager` | 改名為 `OverlayAppManager`，移除 UE 專屬預設值（例如預設視窗標題）。 |
 | `javascript_bridge.cs` | 保留現有方法以維持相容；新增 `RegisterTools`、`CallTool`、`ListTools`，內部改走工具層。 |
 | `MainWindow.xaml.cs` | 狀態收集、網頁導覽、外部程式啟動等邏輯抽出成工具可呼叫的方法。 |
-| 新增 `Agent/` 資料夾 | `ToolRegistry`、`PolicyEngine`、`AuditLog`、`McpServer`（第 1 階段）。 |
-| Log | 目前多數只寫 Console 或吞掉例外，需導向檔案，`system.logs` 才有內容可讀。 |
+| 新增 `Agent/AgentHost.cs`、`MainWindow.Tools.cs` | 第 1 階段已完成：工具登記、權限檢查、稽核 log、本機 MCP 都在 `AgentHost`；核心工具在 `MainWindow.Tools.cs`（partial class，直接使用 `MainWindow` 現有方法）。 |
+| Log | 目前多數只寫 Console 或吞掉例外，需導向檔案，`system_logs` 才有內容可讀。 |
 
 ## 14. 分階段計畫
 
 | 階段 | 內容 | 完成條件 |
 |---|---|---|
-| 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄 |
-| 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content.*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效 |
+| 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄。**已完成**，驗證腳本：`scripts/mcp-smoke.ps1` |
+| 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效 |
 | 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行 |
 | 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知 |
 
@@ -299,4 +308,4 @@ MCP 實作可評估官方 C# SDK（NuGet `ModelContextProtocol`），實作時�
 3. 內建 agent 的模型供應商與部署方式（雲端或本機），以及成本上限。
 4. 是否需要 `local-admin` 以外的現場身分（例如店員），權限介於訪客與維運之間？
 5. 多螢幕機台的工具是否需要指定螢幕參數？
-6. 內容工具是否需要簽章或來源驗證，防止被導到不受信任的網頁時登記惡意工具？（第 2 階段前需決定；暫定只接受 `web.navigate` 允許清單內的網頁登記工具）
+6. 內容工具是否需要簽章或來源驗證，防止被導到不受信任的網頁時登記惡意工具？（第 2 階段前需決定；暫定只接受 `web_navigate` 允許清單內的網頁登記工具）

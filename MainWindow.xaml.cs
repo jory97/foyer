@@ -261,6 +261,7 @@ namespace FoyerApp
                 // 5. JavaScript Bridge 初始化
                 Console.WriteLine("\n🌉 [5/5] 初始化 JavaScript Bridge...");
                 InitializeJavaScriptBridge();
+                InitializeAgent();
                 
                 // 6. 自動啟動外部應用程式（依 appsettings.json 的 LaunchApp 設定）
                 Console.WriteLine("\n🚀 [6] 檢查外部應用程式啟動設定...");
@@ -1254,23 +1255,8 @@ namespace FoyerApp
             {
                 Console.WriteLine("🔄 重新整理裝置...");
                 if (!IsLoaded) return;
-                
-                _isMicrophoneConnected = await TestMicrophoneConnectionAsync();
-                _isSpeakerConnected = await TestSpeakerConnectionAsync();
-                _isCameraConnected = await TestCameraConnectionAsync();
-                
+                await RescanDevicesAsync();
                 if (!IsLoaded) return;
-                await LoadMicrophonesAsync();
-                if (!IsLoaded) return;
-                await LoadSpeakersAsync();
-                if (!IsLoaded) return;
-                await LoadCamerasAsync();
-                if (!IsLoaded) return;
-                await AutoEnableFirstCameraAsync();
-                
-                if (!IsLoaded) return;
-                Console.WriteLine("\n📊 更新後的狀態:");
-                PrintConnectionStatus();
                 ShowRefreshStatus("裝置已重新整理");
             }
             catch (Exception ex)
@@ -1283,6 +1269,29 @@ namespace FoyerApp
                 }
                 catch { /* 避免閃退 */ }
             }
+        }
+
+        /// <summary>
+        /// 重新測試並列舉麥克風、喇叭、攝像頭（重新整理按鈕與 agent 工具 device_rescan 共用）。
+        /// </summary>
+        private async Task RescanDevicesAsync()
+        {
+            _isMicrophoneConnected = await TestMicrophoneConnectionAsync();
+            _isSpeakerConnected = await TestSpeakerConnectionAsync();
+            _isCameraConnected = await TestCameraConnectionAsync();
+
+            if (!IsLoaded) return;
+            await LoadMicrophonesAsync();
+            if (!IsLoaded) return;
+            await LoadSpeakersAsync();
+            if (!IsLoaded) return;
+            await LoadCamerasAsync();
+            if (!IsLoaded) return;
+            await AutoEnableFirstCameraAsync();
+
+            if (!IsLoaded) return;
+            Console.WriteLine("\n📊 更新後的狀態:");
+            PrintConnectionStatus();
         }
 
         /// <summary>
@@ -1800,6 +1809,7 @@ namespace FoyerApp
             catch { }
             ClosePassthroughControlWindow();
             KillExternalApp();
+            _agent?.Dispose();
             base.OnClosed(e);
         }
 

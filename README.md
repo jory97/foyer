@@ -223,3 +223,14 @@ window.chrome.webview.hostObjects.nativeHost.SetMicrophoneVolume(50);
 ---
 
 **最後更新**：2026年
+
+## AI agent（MCP）
+
+Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/agent-design.md](Docs/agent-design.md)。
+
+1. 在 `appsettings.json` 把 `Agent.Mcp.Enabled` 設為 `true`（預設關閉），可另設 `Token`。
+2. 啟動 Foyer，MCP 位址為 `http://localhost:8765/mcp`。
+3. 連上 MCP client，例如 Claude Code：`claude mcp add --transport http foyer http://localhost:8765/mcp`
+
+權限由 `Agent.Policy` 控制，所有呼叫記錄在 exe 目錄下的 `logs/agent-audit-YYYYMMDD.jsonl`。
+驗證：`powershell -ExecutionPolicy Bypass -File scripts\mcp-smoke.ps1`

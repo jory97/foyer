@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+
+namespace FoyerApp
+{
+    /// <summary>A capability an agent can call. Risk: low | medium | high.</summary>
+    public sealed record AgentTool(string Name, string Description, string Risk, JsonObject InputSchema, Func<JsonElement, Task<object?>> Run);
+
+    /// <summary>Tool result returned to MCP clients as an image instead of text.</summary>
+    public sealed record PngImage(string Base64);
+
+    /// <summary>
+    /// Tool registry, policy check, audit log and the local MCP endpoint (Docs/agent-design.md, phase 1).
+    /// Every call goes through CallAsync, whatever interface it came from.
+    /// </summary>
+    public sealed class AgentHost : IDisposable
+    {
+        private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(15);
+        private static readonly string[] McpVersions = { "2025-06-18", "2025-03-26" };
+        // Output goes to logs and agents, never into HTML: keep non-ASCII (device names) readable.
+        private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        private static readonly JsonElement EmptyArgs = JsonDocument.Parse("{}").RootElement;
+
+        private readonly Dictionary<string, AgentTool> _tools = new();
+        private readonly Dictionary<string, (string[] Allow, string[] Confirm)> _policy = new();
+        private readonly Dispatcher _ui;
+        private readonly string _logDir;
+        private readonly object _logLock = new();
+        private HttpListener? _http;
+        private string? _token;
+
+        public AgentHost(Dispatcher ui, JsonElement agentConfig, string baseDir)
+        {
+            _ui = ui;
+            _logDir = Path.Combine(baseDir, "logs");
+            if (agentConfig.TryGetProperty("Policy", out var policy))
+                foreach (var p in policy.EnumerateObject())
+                    _policy[p.Name] = (Strings(p.Value, "allow"), Strings(p.Value, "confirm"));
+
+            Directory.CreateDirectory(_logDir);
+            foreach (var f in Directory.GetFiles(_logDir, "agent-audit-*.jsonl"))
+                if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)) File.Delete(f);
+        }
+
+        public void Register(AgentTool tool) => _tools[tool.Name] = tool;
+
+        /// <summary>Returns why the principal may not call the tool, or null if it may.</summary>
+        public string? Deny(string principal, AgentTool tool)
+        {
+            if (!_policy.TryGetValue(principal, out var p)) return $"no policy for '{principal}'";
+            if (!p.Allow.Any(a => Matches(a, tool))) return $"'{tool.Name}' is not allowed for {principal}";
+            // ponytail: confirmation needs the operator channel (phase 3); until then "confirm" means deny.
+            if (p.Confirm.Any(c => Matches(c, tool))) return $"'{tool.Name}' needs human confirmation, not available until phase 3";
+            return null;
+        }
+
+        public async Task<(bool Ok, object? Result)> CallAsync(string principal, string name, JsonElement args)
+        {
+            var sw = Stopwatch.StartNew();
+            string decision = "denied";
+            bool ok = false;
+            object? result;
+            try
+            {
+                if (!_tools.TryGetValue(name, out var tool)) result = $"unknown tool '{name}'";
+                else if (Deny(principal, tool) is string why) result = why;
+                else
+                {
+                    decision = "allowed";
+                    var run = await _ui.InvokeAsync(() => tool.Run(args)); // tools touch WPF/WebView2: start on the UI thread
+                    if (await Task.WhenAny(run, Task.Delay(ToolTimeout)) != run) result = $"timed out after {ToolTimeout.TotalSeconds}s";
+                    else { result = await run; ok = true; }
+                }
+            }
+            catch (Exception ex) { result = ex.Message; }
+
+            Audit(new JsonObject
+            {
+                ["time"] = DateTime.Now.ToString("o"),
+                ["principal"] = principal,
+                ["tool"] = name,
+                ["args"] = JsonNode.Parse(args.ValueKind == JsonValueKind.Undefined ? "{}" : args.GetRawText()),
+                ["decision"] = decision,
+                ["ok"] = ok,
+                ["error"] = ok ? null : result?.ToString(),
+                ["durationMs"] = sw.ElapsedMilliseconds,
+            });
+            return (ok, result);
+        }
+
+        public string[] ReadAudit(int lines)
+        {
+            var f = AuditPath();
+            lock (_logLock) return File.Exists(f) ? File.ReadLines(f).TakeLast(lines).ToArray() : Array.Empty<string>();
+        }
+
+        private string AuditPath() => Path.Combine(_logDir, $"agent-audit-{DateTime.Now:yyyyMMdd}.jsonl");
+
+        private void Audit(JsonObject entry)
+        {
+            try { lock (_logLock) File.AppendAllText(AuditPath(), entry.ToJsonString(Json) + "\n"); }
+            catch (Exception ex) { Debug.WriteLine($"agent audit write failed: {ex.Message}"); }
+        }
+
+        // ── Local MCP endpoint (Streamable HTTP, JSON responses only) ──────────────
+
+        /// <summary>Serves MCP at http://localhost:{port}/mcp. Callers get the local-admin principal.</summary>
+        public void StartMcp(int port, string? token)
+        {
+            _token = string.IsNullOrEmpty(token) ? null : token;
+            _http = new HttpListener();
+            _http.Prefixes.Add($"http://localhost:{port}/");
+            _http.Start();
+            _ = Task.Run(async () =>
+            {
+                while (_http.IsListening)
+                {
+                    HttpListenerContext ctx;
+                    try { ctx = await _http.GetContextAsync(); } catch { break; }
+                    _ = HandleAsync(ctx);
+                }
+            });
+        }
+
+        private async Task HandleAsync(HttpListenerContext ctx)
+        {
+            var req = ctx.Request;
+            var res = ctx.Response;
+            try
+            {
+                // Browsers send Origin: refuse web pages (DNS rebinding / drive-by calls).
+                var origin = req.Headers["Origin"];
+                if (origin != null && !Regex.IsMatch(origin, @"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")) { res.StatusCode = 403; return; }
+                if (_token != null && !SameText(req.Headers["Authorization"], "Bearer " + _token)) { res.StatusCode = 401; return; }
+                if (req.Url?.AbsolutePath.TrimEnd('/') != "/mcp") { res.StatusCode = 404; return; }
+                if (req.HttpMethod != "POST") { res.StatusCode = 405; return; } // no server-initiated SSE stream
+
+                using var doc = await JsonDocument.ParseAsync(req.InputStream);
+                var msg = doc.RootElement;
+                if (!msg.TryGetProperty("id", out var id)) { res.StatusCode = 202; return; } // notification
+
+                var reply = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = JsonNode.Parse(id.GetRawText()) };
+                try
+                {
+                    var p = msg.TryGetProperty("params", out var pp) ? pp : EmptyArgs;
+                    reply["result"] = await DispatchAsync(msg.GetProperty("method").GetString(), p);
+                }
+                catch (Exception ex)
+                {
+                    reply["error"] = new JsonObject { ["code"] = ex is NotSupportedException ? -32601 : -32602, ["message"] = ex.Message };
+                }
+                var body = Encoding.UTF8.GetBytes(reply.ToJsonString(Json));
+                res.ContentType = "application/json";
+                await res.OutputStream.WriteAsync(body);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"MCP request failed: {ex.Message}");
+                try { res.StatusCode = 400; } catch { }
+            }
+            finally { res.Close(); }
+        }
+
+        private async Task<JsonNode?> DispatchAsync(string? method, JsonElement p)
+        {
+            const string principal = "local-admin";
+            switch (method)
+            {
+                case "initialize":
+                    var asked = p.TryGetProperty("protocolVersion", out var v) ? v.GetString() : null;
+                    return new JsonObject
+                    {
+                        ["protocolVersion"] = McpVersions.Contains(asked) ? asked : McpVersions[0],
+                        ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+                        ["serverInfo"] = new JsonObject { ["name"] = "foyer", ["version"] = typeof(AgentHost).Assembly.GetName().Version?.ToString(3) },
+                    };
+                case "ping":
+                    return new JsonObject();
+                case "tools/list":
+                    var visible = _tools.Values.Where(t => Deny(principal, t) == null)
+                        .Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["inputSchema"] = t.InputSchema.DeepClone() });
+                    return new JsonObject { ["tools"] = new JsonArray(visible.ToArray()) };
+                case "tools/call":
+                    var name = p.GetProperty("name").GetString() ?? "";
+                    var (ok, result) = await CallAsync(principal, name, p.TryGetProperty("arguments", out var a) ? a : EmptyArgs);
+                    JsonNode content = result is PngImage img
+                        ? new JsonObject { ["type"] = "image", ["data"] = img.Base64, ["mimeType"] = "image/png" }
+                        : new JsonObject { ["type"] = "text", ["text"] = result as string ?? JsonSerializer.Serialize(result, Json) };
+                    return new JsonObject { ["content"] = new JsonArray(content), ["isError"] = !ok };
+                default:
+                    throw new NotSupportedException($"method not found: {method}");
+            }
+        }
+
+        public void Dispose()
+        {
+            try { _http?.Close(); } catch { }
+        }
+
+        // ── helpers ────────────────────────────────────────────────────────────
+
+        /// <summary>Pattern is a tool name with * wildcards, or "risk:low|medium|high".</summary>
+        private static bool Matches(string pattern, AgentTool tool) =>
+            pattern.StartsWith("risk:")
+                ? pattern[5..] == tool.Risk
+                : Regex.IsMatch(tool.Name, "^" + Regex.Escape(pattern).Replace(@"\*", ".*") + "$");
+
+        private static string[] Strings(JsonElement obj, string key) =>
+            obj.TryGetProperty(key, out var arr) && arr.ValueKind == JsonValueKind.Array
+                ? arr.EnumerateArray().Select(e => e.GetString() ?? "").ToArray()
+                : Array.Empty<string>();
+
+        private static bool SameText(string? a, string b) =>
+            a != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+    }
+}
