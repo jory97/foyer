@@ -96,6 +96,40 @@
             </Setter>
         </Style>
 
+        <!-- 標題列（深色）導覽按鈕：與網址列、狀態鈕同高 36 -->
+        <Style x:Key="TitleIconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#33476F"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ChromeIconPath" TargetType="Path">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="StrokeThickness" Value="2"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </Style>
+
         <!-- 書籤列按鈕樣式（Google 書籤風格） -->
         <Style x:Key="BookmarkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -157,24 +191,31 @@
                     <TextBlock Text="⌂" Foreground="#F2A541" FontSize="24" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBlock Text="Foyer" Foreground="#FDF1DC" FontSize="16" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 </StackPanel>
-                <Border Grid.Column="1" Background="#26385E" BorderBrush="#52617D" BorderThickness="1" CornerRadius="12" Padding="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                <Border Grid.Column="1" Background="#26385E" BorderBrush="#52617D" BorderThickness="1" CornerRadius="6" Padding="0" VerticalAlignment="Center" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal">
-                        <Button x:Name="TitleBackButton" Content="‹" Style="{StaticResource ChromeIconButton}" Foreground="#FDF1DC" Click="BackButton_Click" ToolTip="返回上一頁"/>
-                        <Button x:Name="TitleForwardButton" Content="›" Style="{StaticResource ChromeIconButton}" Foreground="#FDF1DC" Click="ForwardButton_Click" ToolTip="前往下一頁"/>
-                        <Button x:Name="TitleRefreshButton" Content="⟳" Style="{StaticResource ChromeIconButton}" Foreground="#F2A541" Click="RefreshButton_Click" ToolTip="重新載入網頁"/>
+                        <Button x:Name="TitleBackButton" Style="{StaticResource TitleIconButton}" Foreground="#FDF1DC" Click="BackButton_Click" ToolTip="返回上一頁">
+                            <Path Style="{StaticResource ChromeIconPath}" Data="M11.5,4 L6.5,9 L11.5,14"/>
+                        </Button>
+                        <Button x:Name="TitleForwardButton" Style="{StaticResource TitleIconButton}" Foreground="#FDF1DC" Click="ForwardButton_Click" ToolTip="前往下一頁">
+                            <Path Style="{StaticResource ChromeIconPath}" Data="M6.5,4 L11.5,9 L6.5,14"/>
+                        </Button>
+                        <Button x:Name="TitleRefreshButton" Style="{StaticResource TitleIconButton}" Foreground="#F2A541" Click="RefreshButton_Click" ToolTip="重新載入網頁">
+                            <Path Style="{StaticResource ChromeIconPath}" Data="M14.5,9 A5.5,5.5 0 1 1 12.9,5.1 M13,1.8 L13,5.2 L9.6,5.2"/>
+                        </Button>
                     </StackPanel>
                 </Border>
-                <TextBox x:Name="TitleUrlTextBox" Grid.Column="2" Height="38" VerticalContentAlignment="Center" Padding="12,0" Margin="0,0,10,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" FontSize="12" Text="{Binding ElementName=UrlTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="UrlTextBox_KeyDown"/>
-                <Button x:Name="SystemStatusButton" Grid.Column="3" MinWidth="126" Height="38" Margin="0,0,12,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" Padding="12,0" FontSize="12" FontWeight="SemiBold" Cursor="Hand" Click="SystemStatusButton_Click" ToolTip="開啟服務狀態與控制中心">
+                <TextBox x:Name="TitleUrlTextBox" Grid.Column="2" MinHeight="0" Height="36" VerticalContentAlignment="Center" Padding="12,0" Margin="0,0,10,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" FontSize="13" Text="{Binding ElementName=UrlTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="UrlTextBox_KeyDown"/>
+                <Button x:Name="SystemStatusButton" Grid.Column="3" MinWidth="126" Height="36" Margin="0,0,12,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" Padding="12,0" FontSize="13" FontWeight="SemiBold" Cursor="Hand" Click="SystemStatusButton_Click" ToolTip="開啟服務狀態與控制中心">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="SystemStatusDot" Width="8" Height="8" Fill="#3FB68B" Margin="0,0,8,0"/>
                         <TextBlock x:Name="SystemStatusText" Text="系統正常  ▾" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="—" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="MinimizeButton_Click" FontSize="14"/>
-                    <Button Content="□" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="MaximizeButton_Click" FontSize="14"/>
-                    <Button Content="×" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="CloseButton_Click" FontSize="16">
+                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="MinimizeButton_Click" ToolTip="最小化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0,5.5 L10,5.5"/></Button>
+                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="MaximizeButton_Click" ToolTip="最大化"><Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z"/></Button>
+                    <Button Width="46" Height="48" Background="Transparent" Foreground="#FDF1DC" BorderThickness="0" Click="CloseButton_Click" ToolTip="關閉">
+                        <Path Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M0,0 L10,10 M10,0 L0,10"/>
                         <Button.Style><Style TargetType="Button"><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#E5534B"/></Trigger></Style.Triggers></Style></Button.Style>
                     </Button>
                 </StackPanel>
