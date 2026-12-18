@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Foyer Hub 管理台</title>
+<style>
+  :root { --bg: #141B33; --panel: #1E2A4A; --text: #FDF1DC; --muted: #8A93A8; --accent: #F2A541; --ok: #3FB68B; --bad: #E5534B; }
+  body { margin: 0; padding: 24px 32px; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Noto Sans TC", sans-serif; }
+  h1 { margin: 0 0 24px; font-size: 22px; } h1 span { color: var(--accent); }
+  h2 { font-size: 16px; color: var(--muted); margin: 28px 0 10px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #2B3963; font-size: 14px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  .on { color: var(--ok); } .off { color: var(--muted); } .bad { color: var(--bad); }
+  .empty { color: var(--muted); padding: 14px; background: var(--panel); border-radius: 8px; }
+  button { font: inherit; border: 0; border-radius: 6px; padding: 8px 16px; margin-right: 8px; cursor: pointer; min-height: 40px; }
+  .approve { background: var(--accent); color: #141B33; font-weight: 600; } .reject { background: #2B3963; color: var(--text); }
+</style>
+</head>
+<body>
+<h1><span>Foyer</span> Hub 管理台</h1>
+
+<h2>待確認（高風險操作需要人工同意）</h2>
+<div id="confirms"></div>
+
+<h2>機台</h2>
+<div id="kiosks"></div>
+
+<h2>稽核紀錄（最近 100 筆）</h2>
+<div id="audit"></div>
+
+<script>
+// Everything from kiosks is untrusted: build DOM with textContent only, never innerHTML.
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+function table(target, headers, rows, empty) {
+  const box = document.getElementById(target);
+  box.replaceChildren();
+  if (!rows.length) { box.append(el("div", empty, "empty")); return; }
+  const t = el("table"), head = el("tr");
+  headers.forEach((h) => head.append(el("th", h)));
+  t.append(head);
+  rows.forEach((cells) => {
+    const tr = el("tr");
+    cells.forEach((c) => { const td = el("td"); td.append(c instanceof Node ? c : el("span", c)); tr.append(td); });
+    t.append(tr);
+  });
+  box.append(t);
+}
+
+async function decide(id, approve) {
+  await fetch(`/console/api/confirm/${encodeURIComponent(id)}?approve=${approve}`, { method: "POST", headers: { "X-Foyer-Console": "1" } });
+  refresh();
+}
+
+const time = (iso) => (iso ? new Date(iso).toLocaleTimeString() : "");
+
+async function refresh() {
+  const r = await fetch("/console/api/state");
+  if (!r.ok) return;
+  const s = await r.json();
+
+  table("confirms", ["機台", "身分", "工具", "參數", "時間", ""], s.confirms.map((c) => {
+    const actions = el("div");
+    const yes = el("button", "同意", "approve"); yes.onclick = () => decide(c.id, true);
+    const no = el("button", "拒絕", "reject"); no.onclick = () => decide(c.id, false);
+    actions.append(yes, no);
+    return [c.kioskId, c.request.principal, `${c.request.tool}（${c.request.risk}）`, el("code", JSON.stringify(c.request.args)), time(c.created), actions];
+  }), "目前沒有待確認的操作");
+
+  table("kiosks", ["機台", "狀態", "連線時間"], s.kiosks.map((k) =>
+    [k.kioskId, el("span", k.online ? "● 在線" : "○ 離線", k.online ? "on" : "off"), time(k.connectedAt)]), "尚未設定任何機台");
+
+  table("audit", ["時間", "機台", "身分", "工具", "結果", "錯誤"], s.audit.map((a) =>
+    [time(a.time), a.kioskId, a.principal, a.tool, el("span", a.ok ? "成功" : a.decision, a.ok ? "on" : "bad"), a.error ?? ""]), "尚無紀錄");
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

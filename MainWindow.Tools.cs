@@ -16,6 +16,7 @@ namespace FoyerApp
     public partial class MainWindow
     {
         private AgentHost? _agent;
+        private RemoteLink? _remote;
         private string[] _contentToolOrigins = Array.Empty<string>();
         private readonly Dictionary<int, TaskCompletionSource<JsonElement>> _pendingContentCalls = new(); // UI thread only
         private int _contentCallSeq;
@@ -48,6 +49,15 @@ namespace FoyerApp
                     string? token = mcp.TryGetProperty("Token", out var tk) ? tk.GetString() : null;
                     _agent.StartMcp(port, token);
                     Console.WriteLine($"   🤖 Agent MCP: http://localhost:{port}/mcp");
+                }
+
+                if (cfg.TryGetProperty("Remote", out var remote) && remote.TryGetProperty("Enabled", out var ren) && ren.GetBoolean())
+                {
+                    _remote = new RemoteLink(_agent,
+                        remote.GetProperty("ServerUrl").GetString() ?? "",
+                        remote.GetProperty("KioskId").GetString() ?? "",
+                        remote.GetProperty("Token").GetString() ?? "");
+                    _remote.Start();
                 }
             }
             catch (Exception ex)

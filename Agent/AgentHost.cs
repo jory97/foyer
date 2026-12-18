@@ -68,13 +68,20 @@ namespace FoyerApp
 
         public void Register(AgentTool tool) => _tools[tool.Name] = tool;
 
+        /// <summary>Asks a human to approve a call (principal, tool, args). Set while the operator console is connected.</summary>
+        public Func<string, AgentTool, JsonElement, Task<bool>>? Confirmer { get; set; }
+
+        /// <summary>Raised after every audit entry is written (used to sync the audit log to the management server).</summary>
+        public event Action<JsonObject>? Audited;
+
         public void Unregister(Func<string, bool> match)
         {
             foreach (var name in _tools.Keys.Where(match)) _tools.TryRemove(name, out _);
         }
 
         /// <summary>Tools the principal may call, in the MCP tools/list shape.</summary>
-        public JsonArray ToolsFor(string principal) => new(_tools.Values.Where(t => Deny(principal, t) == null)
+        public JsonArray ToolsFor(string principal) => new(_tools.Values
+            .Where(t => Deny(principal, t) == null && (Confirmer != null || !NeedsConfirm(principal, t)))
             .OrderBy(t => t.Name)
             .Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["inputSchema"] = t.InputSchema.DeepClone() })
             .ToArray());
@@ -84,8 +91,6 @@ namespace FoyerApp
         {
             if (!_policy.TryGetValue(principal, out var p)) return $"no policy for '{principal}'";
             if (!p.Allow.Any(a => Matches(a, tool))) return $"'{tool.Name}' is not allowed for {principal}";
-            // ponytail: confirmation needs the operator channel (phase 3); until then "confirm" means deny.
-            if (p.Confirm.Any(c => Matches(c, tool))) return $"'{tool.Name}' needs human confirmation, not available until phase 3";
             if (args.ValueKind == JsonValueKind.Object && p.Limits.ValueKind == JsonValueKind.Object && p.Limits.TryGetProperty(tool.Name, out var limits))
                 foreach (var rule in limits.EnumerateObject())
                 {
@@ -99,6 +104,9 @@ namespace FoyerApp
                 }
             return null;
         }
+
+        public bool NeedsConfirm(string principal, AgentTool tool) =>
+            _policy.TryGetValue(principal, out var p) && p.Confirm.Any(c => Matches(c, tool));
 
         /// <summary>Sliding one-minute window per principal; 0 means unlimited.</summary>
         private bool TakeRate(string principal)
@@ -125,9 +133,11 @@ namespace FoyerApp
                 if (!_tools.TryGetValue(name, out var tool)) result = $"unknown tool '{name}'";
                 else if (Deny(principal, tool, args) is string why) result = why;
                 else if (!TakeRate(principal)) result = $"rate limit reached for {principal}";
+                else if (NeedsConfirm(principal, tool) && Confirmer == null) result = $"'{name}' needs human confirmation and no operator console is connected";
+                else if (NeedsConfirm(principal, tool) && !await Confirmer!(principal, tool, args)) { decision = "rejected"; result = $"'{name}' was not approved by an operator"; }
                 else
                 {
-                    decision = "allowed";
+                    decision = NeedsConfirm(principal, tool) ? "confirmed" : "allowed";
                     var run = await _ui.InvokeAsync(() => tool.Run(args)); // tools touch WPF/WebView2: start on the UI thread
                     if (await Task.WhenAny(run, Task.Delay(ToolTimeout)) != run) result = $"timed out after {ToolTimeout.TotalSeconds}s";
                     else { result = await run; ok = true; }
@@ -161,6 +171,16 @@ namespace FoyerApp
         {
             try { lock (_logLock) File.AppendAllText(AuditPath(), entry.ToJsonString(Json) + "\n"); }
             catch (Exception ex) { Debug.WriteLine($"agent audit write failed: {ex.Message}"); }
+            Audited?.Invoke(entry);
+        }
+
+        /// <summary>MCP tools/call result shape for a CallAsync outcome.</summary>
+        public static JsonObject McpResult(bool ok, object? result)
+        {
+            JsonNode content = result is PngImage img
+                ? new JsonObject { ["type"] = "image", ["data"] = img.Base64, ["mimeType"] = "image/png" }
+                : new JsonObject { ["type"] = "text", ["text"] = result as string ?? JsonSerializer.Serialize(result, Json) };
+            return new JsonObject { ["content"] = new JsonArray(content), ["isError"] = !ok };
         }
 
         // ── Local MCP endpoint (Streamable HTTP, JSON responses only) ──────────────
@@ -242,10 +262,7 @@ namespace FoyerApp
                 case "tools/call":
                     var name = p.GetProperty("name").GetString() ?? "";
                     var (ok, result) = await CallAsync(principal, name, p.TryGetProperty("arguments", out var a) ? a : EmptyArgs);
-                    JsonNode content = result is PngImage img
-                        ? new JsonObject { ["type"] = "image", ["data"] = img.Base64, ["mimeType"] = "image/png" }
-                        : new JsonObject { ["type"] = "text", ["text"] = result as string ?? JsonSerializer.Serialize(result, Json) };
-                    return new JsonObject { ["content"] = new JsonArray(content), ["isError"] = !ok };
+                    return McpResult(ok, result);
                 default:
                     throw new NotSupportedException($"method not found: {method}");
             }

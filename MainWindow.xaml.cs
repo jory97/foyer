@@ -1813,6 +1813,7 @@ namespace FoyerApp
             catch { }
             ClosePassthroughControlWindow();
             KillExternalApp();
+            _remote?.Dispose();
             _agent?.Dispose();
             base.OnClosed(e);
         }

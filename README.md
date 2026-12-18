@@ -236,3 +236,15 @@ Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/
 
 權限由 `Agent.Policy` 控制，所有呼叫記錄在 exe 目錄下的 `logs/agent-audit-YYYYMMDD.jsonl`。
 驗證：`powershell -ExecutionPolicy Bypass -File scripts\mcp-smoke.ps1`
+
+### 管理伺服器（FoyerHub）
+
+`server/FoyerHub` 讓多台 Foyer 機台連回同一台伺服器，維運 agent 從伺服器的 MCP 操作任一台，高風險操作由人在管理台同意。
+
+1. 設定 `server/FoyerHub/appsettings.json`：`OperatorToken`（16 字以上）、`Console:Password`（8 字以上）、`Kiosks`（`機台 ID: 機台 Token`）。也可用環境變數或命令列，例如 `--Kiosks:lobby-1=<token>`。
+2. 啟動：`dotnet run --project server/FoyerHub`，管理台在 `http://localhost:8080/console`。正式環境請放在 HTTPS 後面，機台改用 `wss://`。
+3. 每台機台在 `appsettings.json` 設定 `Agent.Remote`：`Enabled: true`、`ServerUrl`、`KioskId`、`Token`。
+4. 維運 agent 連 `http://<伺服器>/mcp`，標頭帶 `Authorization: Bearer <OperatorToken>`，例如：
+   `claude mcp add --transport http foyer-hub http://localhost:8080/mcp --header "Authorization: Bearer <OperatorToken>"`
+
+驗證：`powershell -ExecutionPolicy Bypass -File scripts\hub-smoke.ps1`（會啟動伺服器與兩台機台）

@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 狀態 | 草案（討論用） |
-| 版本 | 0.3（第 1、2 階段已實作） |
+| 版本 | 0.4（第 1–3 階段已實作） |
 | 日期 | 2026-12-18 |
 | 適用版本 | Foyer 3.1.11 之後 |
 
@@ -204,13 +204,13 @@ chrome.webview.addEventListener("message", async (e) => {
 ```
 
 - `allow`：工具名稱，支援 `*` 萬用字元；沒列到的一律拒絕，也不會出現在 `tools/list` / `ListTools()`。
-- `confirm`：需要人確認的工具，可寫工具名稱或 `risk:high` 這類等級。**確認流程要到第 3 階段才有，在那之前列在 `confirm` 的工具一律拒絕。**
+- `confirm`：需要人確認的工具，可寫工具名稱或 `risk:high` 這類等級。機台連上管理伺服器時，確認請求會送到管理台由人同意或拒絕（90 秒沒回應視為拒絕）；沒連上時一律拒絕，這些工具也不會出現在工具清單裡。
 - `limits`：對參數設 `min`、`max`（數字）或 `allow`（字串，萬用字元）。超出時拒絕，不會自動夾到上限，避免 agent 誤以為成功。參數沒給時交給工具本身驗證。
 - `rateLimitPerMinute`：該身分一分鐘內最多幾次呼叫，0 或不設表示不限。
 - `Content.AllowRegisterFrom`：哪些頁面可以登記內容工具（見 §6.2）。
 - 沒有 `Agent` 區段時，整個 agent 功能關閉，Foyer 行為與現在相同。
 
-repo 內的預設設定：`local-admin` 全開、`visitor` 只能用 `content_*`、沒有頁面可以登記工具、MCP 關閉。
+repo 內的預設設定：`local-admin` 全開；`operator` 全開但 `risk:high` 需確認；`visitor` 只能用 `content_*`；沒有頁面可以登記工具；MCP 與遠端連線都關閉。
 
 ### 7.3 執行順序
 
@@ -227,7 +227,7 @@ repo 內的預設設定：`local-admin` 全開、`visitor` 只能用 `content_*`
 |---|---|---|---|
 | JS bridge | `visitor` | 現有 `nativeHost` 加上 `RegisterTools(json)`、`ListTools()`、`CallTool(name, argsJson)`，皆回傳 JSON 字串 | 第 2 階段（已實作） |
 | 本機 MCP | `local-admin` | MCP Streamable HTTP，`http://localhost:8765/mcp`，只回 JSON、不開 SSE | 第 1 階段（已實作） |
-| 遠端連線 | `operator` | 機台主動連 WSS 到管理伺服器，伺服器以 JSON-RPC 下發工具呼叫 | 第 3 階段 |
+| 遠端連線 | `operator` | 機台主動以 WebSocket 連到管理伺服器 `/kiosk`，雙向 JSON-RPC | 第 3 階段（已實作） |
 
 本機 MCP 用 .NET 內建的 `HttpListener` 實作（`Agent/AgentHost.cs`），只支援 `initialize`、`ping`、`tools/list`、`tools/call`，沒有加新套件。需要伺服器主動推播（第 4 階段的事件）時，再評估換成官方 C# SDK（NuGet `ModelContextProtocol`）。
 
@@ -239,11 +239,15 @@ repo 內的預設設定：`local-admin` 全開、`visitor` 只能用 `content_*`
 claude mcp add --transport http foyer http://localhost:8765/mcp
 ```
 
-遠端連線：
+遠端連線（`Agent/RemoteLink.cs`）與管理伺服器（`server/FoyerHub`）：
 
-- 機台以裝置憑證（device token，之後可升級為 mTLS）向管理伺服器認證。
-- 管理伺服器對維運 agent 呈現為一個 MCP server，所有機台的工具加上 `kioskId` 參數，維運 agent 可以一次操作多台。
-- 斷線自動重連，採指數退避。
+- 機台設定 `Agent.Remote`：`ServerUrl`（正式環境用 `wss://`）、`KioskId`、`Token`。機台帶 `Authorization: Bearer <Token>` 與 `X-Kiosk-Id` 連線，伺服器比對自己設定檔中的 `Kiosks` 對照表，不符就拒絕。之後可升級為 mTLS。
+- 同一條連線上雙向 JSON-RPC：伺服器 → 機台是 `tools/list`、`tools/call`（機台以 `operator` 身分執行，權限仍由機台自己檢查）；機台 → 伺服器是 `confirm`（請人確認）與 `audit`（稽核紀錄同步）。
+- 斷線自動重連，指數退避（1 秒起，最長 60 秒）。斷線期間需要確認的工具一律拒絕。
+- 伺服器的 `/mcp` 給維運 agent 用（需 `Authorization: Bearer <OperatorToken>`，帶 `Origin` 的瀏覽器請求一律拒絕）。工具清單是 `list_kiosks` 加上所有在線機台開放給 `operator` 的工具，每個工具多一個必填的 `kioskId`；要操作多台就逐台呼叫。
+- 伺服器的 `/console` 是給人用的管理台（HTTP Basic 登入）：機台在線狀態、待確認清單（同意／拒絕）、最近 100 筆稽核紀錄。同意／拒絕的 API 另外要求 `X-Foyer-Console: 1` 標頭，防止跨站表單偽造。維運 agent 只有 `OperatorToken`，沒有管理台帳密，所以無法自己批准自己的請求。
+- 伺服器啟動時若 `OperatorToken` 少於 16 字或 `Console:Password` 少於 8 字，直接拒絕啟動。
+- 目前稽核紀錄只存在伺服器記憶體（最近 500 筆），重啟即消失；機台本機的稽核檔不受影響。
 
 ## 9. 稽核紀錄
 
@@ -301,13 +305,13 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 |---|---|---|
 | 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄。**已完成**，驗證腳本：`scripts/mcp-smoke.ps1` |
 | 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效。**已完成**，同一支 `scripts/mcp-smoke.ps1` 驗證 |
-| 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行 |
+| 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行。**已完成**，驗證腳本：`scripts/hub-smoke.ps1`（一台伺服器加兩台機台） |
 | 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知 |
 
 ## 15. 待決問題
 
-1. 管理伺服器要自己做，還是接既有的裝置管理平台？
-2. 維運人員的操作介面放在哪裡：網頁管理台、Slack / Teams，或兩者都要？
+1. ~~管理伺服器要自己做，還是接既有平台~~ 已決定：自己做，原型為 `server/FoyerHub`（ASP.NET Core，無額外套件）。
+2. 維運人員的操作介面放在哪裡：網頁管理台、Slack / Teams，或兩者都要？（目前已有網頁管理台 `/console`；Slack / Teams 尚未決定）
 3. 內建 agent 的模型供應商與部署方式（雲端或本機），以及成本上限。
 4. 是否需要 `local-admin` 以外的現場身分（例如店員），權限介於訪客與維運之間？
 5. 多螢幕機台的工具是否需要指定螢幕參數？

@@ -15,6 +15,12 @@
     <SkipCopyBuildProduct>false</SkipCopyBuildProduct>
   </PropertyGroup>
 
+  <!-- server/ holds the management server (its own project); keep it out of this one -->
+  <ItemGroup>
+    <Compile Remove="server\**" />
+    <None Remove="server\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="app.ico" />
   </ItemGroup>
