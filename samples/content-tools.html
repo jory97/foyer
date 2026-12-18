@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Foyer 內容工具範例</title>
+<style>
+  body { font-family: "Segoe UI", "Noto Sans TC", sans-serif; background: #141B33; color: #FDF1DC; padding: 40px; }
+  h1 { color: #F2A541; }
+  #message { font-size: 32px; margin: 24px 0; min-height: 40px; }
+  pre { background: #1E2A4A; padding: 16px; border-radius: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Foyer 內容工具範例</h1>
+<p>這個頁面向 Foyer 登記 <code>content_*</code> 工具，agent 就能呼叫頁面上的功能。詳見 Docs/agent-design.md §6.2。</p>
+<div id="message"></div>
+<pre id="log"></pre>
+
+<script>
+// 1. The page's own capabilities, exposed as tools.
+const handlers = {
+  content_echo: async (args) => args,
+  content_show_message: async ({ text }) => {
+    document.getElementById("message").textContent = text;
+    return "shown";
+  },
+  // Demo of the visitor path: the page (as the visitor brain) calls a tool through Foyer.
+  // Foyer applies the visitor policy, so this can only reach what Agent.Policy.visitor allows.
+  content_try_as_visitor: async ({ name, args }) =>
+    JSON.parse(await host().CallTool(name, JSON.stringify(args ?? {}))),
+};
+
+const tools = [
+  { name: "content_echo", description: "Return the arguments unchanged.", risk: "low",
+    inputSchema: { type: "object" } },
+  { name: "content_show_message", description: "Show a message on the kiosk page.", risk: "low",
+    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
+  { name: "content_try_as_visitor", description: "Call a Foyer tool with visitor permissions and return the outcome.", risk: "low",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, args: { type: "object" } }, required: ["name"] } },
+];
+
+const host = () => chrome.webview.hostObjects.nativeHost;
+const log = (line) => (document.getElementById("log").textContent += line + "\n");
+
+// 2. Answer Foyer's tool calls.
+chrome.webview.addEventListener("message", async (e) => {
+  const msg = e.data;
+  if (msg?.type !== "tool_call") return;
+  try {
+    const result = await handlers[msg.name](msg.args ?? {});
+    chrome.webview.postMessage({ type: "tool_result", id: msg.id, ok: true, result });
+  } catch (err) {
+    chrome.webview.postMessage({ type: "tool_result", id: msg.id, ok: false, error: String(err) });
+  }
+});
+
+// 3. Register on load. Foyer drops them again when this page navigates away.
+(async () => {
+  if (!window.chrome?.webview) { log("not running inside Foyer"); return; }
+  log("register: " + await host().RegisterTools(JSON.stringify(tools)));
+  log("visitor tools: " + JSON.parse(await host().ListTools()).map((t) => t.name).join(", "));
+})();
+</script>
+</body>
+</html>

@@ -801,7 +801,9 @@ namespace FoyerApp
             {
                 e.Cancel = true;
                 Console.WriteLine($"   🚫 已阻止導航到 DevTools 頁面: {e.Uri}");
+                return;
             }
+            DropContentTools();
         }
 
         private void CoreWebView2_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
@@ -839,7 +841,9 @@ namespace FoyerApp
 
         private void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            OnMessageFromJavaScript(e.TryGetWebMessageAsString());
+            if (TryCompleteContentCall(e.WebMessageAsJson)) return;
+            try { OnMessageFromJavaScript(e.TryGetWebMessageAsString()); }
+            catch (ArgumentException) { OnMessageFromJavaScript(e.WebMessageAsJson); } // non-string message
         }
 
         private async void CoreWebView2_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)

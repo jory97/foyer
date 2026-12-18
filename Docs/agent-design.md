@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 狀態 | 草案（討論用） |
-| 版本 | 0.2（第 1 階段已實作） |
+| 版本 | 0.3（第 1、2 階段已實作） |
 | 日期 | 2026-12-18 |
 | 適用版本 | Foyer 3.1.11 之後 |
 
@@ -123,7 +123,9 @@ Foyer 不限定用於數位人。同一套程式可以用在導覽、報到、�
 
 **事件（不是工具）**：`presence.changed`（有人靠近或離開）、`device.changed`（裝置插拔）、`app.exited`（外部程式結束）。事件由 Foyer 主動推送給已連線的大腦，用來觸發喚醒或自我診斷。攝像頭只送事件，不送原始畫面（見第 10 節）。
 
-### 6.2 內容工具（網頁宣告）
+### 6.2 內容工具（網頁宣告，已實作）
+
+完整可執行的範例：`samples/content-tools.html`。
 
 網頁在載入後透過 JS bridge 登記自己的工具：
 
@@ -154,7 +156,8 @@ chrome.webview.addEventListener("message", async (e) => {
 
 規則：
 
-- 網頁換頁或重新載入時，該頁登記的工具全部失效，新頁需重新登記。
+- 只有網址符合 `Agent.Content.AllowRegisterFrom`（萬用字元）的頁面可以登記，預設為空，也就是預設不開放。`RegisterTools` 回傳 `{ok, registered}` 或 `{ok:false, error}`。
+- 網頁換頁或重新載入時，該頁登記的工具全部失效，尚未回應的呼叫也會失敗；新頁需重新登記。
 - 網頁只能宣告 `content_*` 工具，不能覆寫核心工具。
 - 網頁宣告的 `risk` 只是建議值；實際能否呼叫、是否需要確認，以權限設定為準。
 - 每次呼叫有逾時（預設 10 秒），逾時回傳錯誤。
@@ -177,43 +180,43 @@ chrome.webview.addEventListener("message", async (e) => {
 
 ### 7.2 設定檔
 
-權限放在 `appsettings.json` 的 `Agent` 區段。第 1 階段只有 `local-admin`（本機 MCP）會用到：
+權限放在 `appsettings.json` 的 `Agent` 區段：
 
 ```json
 {
   "Agent": {
     "Policy": {
-      "local-admin": { "allow": ["*"], "confirm": [] }
+      "local-admin": { "allow": ["*"], "confirm": [] },
+      "visitor": {
+        "allow": ["content_*", "audio_set_volume", "web_navigate"],
+        "confirm": ["risk:high"],
+        "limits": {
+          "audio_set_volume": { "volume": { "max": 70 } },
+          "web_navigate": { "url": { "allow": ["https://kiosk.example.com/*"] } }
+        },
+        "rateLimitPerMinute": 30
+      }
     },
+    "Content": { "AllowRegisterFrom": ["https://kiosk.example.com/*"] },
     "Mcp": { "Enabled": false, "Port": 8765, "Token": "" }
   }
 }
 ```
 
-- `allow`：工具名稱，支援 `*` 萬用字元；沒列到的一律拒絕，也不會出現在 `tools/list`。
+- `allow`：工具名稱，支援 `*` 萬用字元；沒列到的一律拒絕，也不會出現在 `tools/list` / `ListTools()`。
 - `confirm`：需要人確認的工具，可寫工具名稱或 `risk:high` 這類等級。**確認流程要到第 3 階段才有，在那之前列在 `confirm` 的工具一律拒絕。**
+- `limits`：對參數設 `min`、`max`（數字）或 `allow`（字串，萬用字元）。超出時拒絕，不會自動夾到上限，避免 agent 誤以為成功。參數沒給時交給工具本身驗證。
+- `rateLimitPerMinute`：該身分一分鐘內最多幾次呼叫，0 或不設表示不限。
+- `Content.AllowRegisterFrom`：哪些頁面可以登記內容工具（見 §6.2）。
 - 沒有 `Agent` 區段時，整個 agent 功能關閉，Foyer 行為與現在相同。
 
-第 2 階段加入訪客時再擴充以下設定（尚未實作）：
-
-```json
-"visitor": {
-  "allow": ["content_*", "audio_set_volume", "web_navigate"],
-  "limits": {
-    "audio_set_volume": { "volume": { "max": 70 } },
-    "web_navigate": { "url": { "allow": ["https://kiosk.example.com/*"] } }
-  },
-  "rateLimitPerMinute": 30
-}
-```
-
-- `limits` 對參數加上限，超出時拒絕（不是自動夾到上限，避免 agent 誤以為成功）。
+repo 內的預設設定：`local-admin` 全開、`visitor` 只能用 `content_*`、沒有頁面可以登記工具、MCP 關閉。
 
 ### 7.3 執行順序
 
 1. 介面收到呼叫，標上呼叫者身分。
 2. 查工具登記表，找不到就拒絕。
-3. 依權限設定檢查 `allow`（第 2 階段起再加 `limits`、速率限制）。
+3. 依權限設定檢查 `allow`、`confirm`、`limits`，再檢查速率限制。
 4. 需要確認的，送出確認請求並等待。
 5. 執行工具，套用逾時。
 6. 寫入稽核紀錄（不論成功、失敗、拒絕）。
@@ -222,7 +225,7 @@ chrome.webview.addEventListener("message", async (e) => {
 
 | 介面 | 呼叫者 | 協定 | 階段 |
 |---|---|---|---|
-| JS bridge | `visitor` | 現有 `nativeHost` 加上 `RegisterTools`、`CallTool`、`ListTools` | 第 2 階段 |
+| JS bridge | `visitor` | 現有 `nativeHost` 加上 `RegisterTools(json)`、`ListTools()`、`CallTool(name, argsJson)`，皆回傳 JSON 字串 | 第 2 階段（已實作） |
 | 本機 MCP | `local-admin` | MCP Streamable HTTP，`http://localhost:8765/mcp`，只回 JSON、不開 SSE | 第 1 階段（已實作） |
 | 遠端連線 | `operator` | 機台主動連 WSS 到管理伺服器，伺服器以 JSON-RPC 下發工具呼叫 | 第 3 階段 |
 
@@ -297,7 +300,7 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 | 階段 | 內容 | 完成條件 |
 |---|---|---|
 | 1 | 工具登記表、權限檢查、稽核 log、核心工具、本機 MCP | 用 Claude Code 等 MCP client 連上本機 Foyer，能列出工具、調音量、讀狀態；被拒的呼叫有稽核紀錄。**已完成**，驗證腳本：`scripts/mcp-smoke.ps1` |
-| 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效 |
+| 2 | JS bridge 的 `RegisterTools` / `CallTool`，內容工具 | 範例網頁登記 `content_*` 工具，經由 MCP 呼叫後網頁正確回應；換頁後工具失效。**已完成**，同一支 `scripts/mcp-smoke.ps1` 驗證 |
 | 3 | 遠端連線、管理伺服器原型、人工確認流程 | 從管理台對兩台機台下指令；`risk: high` 工具需確認才執行 |
 | 4 | 內建 agent、外部程式工具、presence 偵測、自我診斷 | 訪客靠近自動喚醒並完成一輪語音對話；外部程式當掉後自動重啟並通知 |
 
@@ -308,4 +311,4 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
 3. 內建 agent 的模型供應商與部署方式（雲端或本機），以及成本上限。
 4. 是否需要 `local-admin` 以外的現場身分（例如店員），權限介於訪客與維運之間？
 5. 多螢幕機台的工具是否需要指定螢幕參數？
-6. 內容工具是否需要簽章或來源驗證，防止被導到不受信任的網頁時登記惡意工具？（第 2 階段前需決定；暫定只接受 `web_navigate` 允許清單內的網頁登記工具）
+6. ~~內容工具是否需要來源驗證~~ 已決定：只接受 `Agent.Content.AllowRegisterFrom` 內的頁面登記，預設為空。是否再加簽章，等有第三方內容時再評估。

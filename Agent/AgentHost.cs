@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -30,11 +31,18 @@ namespace FoyerApp
         private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(15);
         private static readonly string[] McpVersions = { "2025-06-18", "2025-03-26" };
         // Output goes to logs and agents, never into HTML: keep non-ASCII (device names) readable.
-        private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        public static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         private static readonly JsonElement EmptyArgs = JsonDocument.Parse("{}").RootElement;
 
-        private readonly Dictionary<string, AgentTool> _tools = new();
-        private readonly Dictionary<string, (string[] Allow, string[] Confirm)> _policy = new();
+        // Content tools come and go on the UI thread while MCP requests read from the thread pool.
+        private readonly ConcurrentDictionary<string, AgentTool> _tools = new();
+        private readonly Dictionary<string, Rules> _policy = new();
+
+        /// <summary>One principal's policy. Limits: { tool: { arg: { min, max, allow[] } } }.</summary>
+        private sealed record Rules(string[] Allow, string[] Confirm, JsonElement Limits, int RatePerMinute)
+        {
+            public readonly Queue<DateTime> Recent = new();
+        }
         private readonly Dispatcher _ui;
         private readonly string _logDir;
         private readonly object _logLock = new();
@@ -47,7 +55,11 @@ namespace FoyerApp
             _logDir = Path.Combine(baseDir, "logs");
             if (agentConfig.TryGetProperty("Policy", out var policy))
                 foreach (var p in policy.EnumerateObject())
-                    _policy[p.Name] = (Strings(p.Value, "allow"), Strings(p.Value, "confirm"));
+                    _policy[p.Name] = new Rules(
+                        Strings(p.Value, "allow"),
+                        Strings(p.Value, "confirm"),
+                        p.Value.TryGetProperty("limits", out var lim) ? lim.Clone() : default,
+                        p.Value.TryGetProperty("rateLimitPerMinute", out var rate) ? rate.GetInt32() : 0);
 
             Directory.CreateDirectory(_logDir);
             foreach (var f in Directory.GetFiles(_logDir, "agent-audit-*.jsonl"))
@@ -56,14 +68,50 @@ namespace FoyerApp
 
         public void Register(AgentTool tool) => _tools[tool.Name] = tool;
 
-        /// <summary>Returns why the principal may not call the tool, or null if it may.</summary>
-        public string? Deny(string principal, AgentTool tool)
+        public void Unregister(Func<string, bool> match)
+        {
+            foreach (var name in _tools.Keys.Where(match)) _tools.TryRemove(name, out _);
+        }
+
+        /// <summary>Tools the principal may call, in the MCP tools/list shape.</summary>
+        public JsonArray ToolsFor(string principal) => new(_tools.Values.Where(t => Deny(principal, t) == null)
+            .OrderBy(t => t.Name)
+            .Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["inputSchema"] = t.InputSchema.DeepClone() })
+            .ToArray());
+
+        /// <summary>Returns why the principal may not call the tool with these args, or null if it may. Args are checked against limits only when given.</summary>
+        public string? Deny(string principal, AgentTool tool, JsonElement args = default)
         {
             if (!_policy.TryGetValue(principal, out var p)) return $"no policy for '{principal}'";
             if (!p.Allow.Any(a => Matches(a, tool))) return $"'{tool.Name}' is not allowed for {principal}";
             // ponytail: confirmation needs the operator channel (phase 3); until then "confirm" means deny.
             if (p.Confirm.Any(c => Matches(c, tool))) return $"'{tool.Name}' needs human confirmation, not available until phase 3";
+            if (args.ValueKind == JsonValueKind.Object && p.Limits.ValueKind == JsonValueKind.Object && p.Limits.TryGetProperty(tool.Name, out var limits))
+                foreach (var rule in limits.EnumerateObject())
+                {
+                    if (!args.TryGetProperty(rule.Name, out var v)) continue; // missing args are the tool's own validation
+                    var r = rule.Value;
+                    bool number = v.ValueKind == JsonValueKind.Number;
+                    if (r.TryGetProperty("min", out var min) && !(number && v.GetDouble() >= min.GetDouble()) ||
+                        r.TryGetProperty("max", out var max) && !(number && v.GetDouble() <= max.GetDouble()) ||
+                        r.TryGetProperty("allow", out var allow) && !(v.ValueKind == JsonValueKind.String && Strings(allow).Any(g => Glob(g, v.GetString()!))))
+                        return $"'{rule.Name}' = {v.GetRawText()} is outside the {principal} limit for '{tool.Name}'";
+                }
             return null;
+        }
+
+        /// <summary>Sliding one-minute window per principal; 0 means unlimited.</summary>
+        private bool TakeRate(string principal)
+        {
+            if (!_policy.TryGetValue(principal, out var p) || p.RatePerMinute <= 0) return true;
+            lock (p.Recent)
+            {
+                var now = DateTime.UtcNow;
+                while (p.Recent.Count > 0 && now - p.Recent.Peek() > TimeSpan.FromMinutes(1)) p.Recent.Dequeue();
+                if (p.Recent.Count >= p.RatePerMinute) return false;
+                p.Recent.Enqueue(now);
+                return true;
+            }
         }
 
         public async Task<(bool Ok, object? Result)> CallAsync(string principal, string name, JsonElement args)
@@ -75,7 +123,8 @@ namespace FoyerApp
             try
             {
                 if (!_tools.TryGetValue(name, out var tool)) result = $"unknown tool '{name}'";
-                else if (Deny(principal, tool) is string why) result = why;
+                else if (Deny(principal, tool, args) is string why) result = why;
+                else if (!TakeRate(principal)) result = $"rate limit reached for {principal}";
                 else
                 {
                     decision = "allowed";
@@ -189,9 +238,7 @@ namespace FoyerApp
                 case "ping":
                     return new JsonObject();
                 case "tools/list":
-                    var visible = _tools.Values.Where(t => Deny(principal, t) == null)
-                        .Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description, ["inputSchema"] = t.InputSchema.DeepClone() });
-                    return new JsonObject { ["tools"] = new JsonArray(visible.ToArray()) };
+                    return new JsonObject { ["tools"] = ToolsFor(principal) };
                 case "tools/call":
                     var name = p.GetProperty("name").GetString() ?? "";
                     var (ok, result) = await CallAsync(principal, name, p.TryGetProperty("arguments", out var a) ? a : EmptyArgs);
@@ -213,14 +260,17 @@ namespace FoyerApp
 
         /// <summary>Pattern is a tool name with * wildcards, or "risk:low|medium|high".</summary>
         private static bool Matches(string pattern, AgentTool tool) =>
-            pattern.StartsWith("risk:")
-                ? pattern[5..] == tool.Risk
-                : Regex.IsMatch(tool.Name, "^" + Regex.Escape(pattern).Replace(@"\*", ".*") + "$");
+            pattern.StartsWith("risk:") ? pattern[5..] == tool.Risk : Glob(pattern, tool.Name);
+
+        /// <summary>Whole-string match where * is any run of characters.</summary>
+        public static bool Glob(string pattern, string text) =>
+            Regex.IsMatch(text, "^" + Regex.Escape(pattern).Replace(@"\*", ".*") + "$", RegexOptions.Singleline);
 
         private static string[] Strings(JsonElement obj, string key) =>
-            obj.TryGetProperty(key, out var arr) && arr.ValueKind == JsonValueKind.Array
-                ? arr.EnumerateArray().Select(e => e.GetString() ?? "").ToArray()
-                : Array.Empty<string>();
+            obj.TryGetProperty(key, out var arr) ? Strings(arr) : Array.Empty<string>();
+
+        private static string[] Strings(JsonElement arr) =>
+            arr.ValueKind == JsonValueKind.Array ? arr.EnumerateArray().Select(e => e.GetString() ?? "").ToArray() : Array.Empty<string>();
 
         private static bool SameText(string? a, string b) =>
             a != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));

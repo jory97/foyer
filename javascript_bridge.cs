@@ -328,6 +328,26 @@ namespace FoyerApp
 
         #endregion
 
+        #region Agent 工具（Docs/agent-design.md 第 2 階段）
+
+        // internal: set by MainWindow when the agent layer is on; not exposed to script.
+        internal Func<string, string>? RegisterToolsHandler;
+        internal Func<string>? ListToolsHandler;
+        internal Func<string, string, Task<string>>? CallToolHandler;
+
+        private const string AgentOff = "{\"ok\":false,\"error\":\"agent disabled\"}";
+
+        /// <summary>網頁宣告 content_* 工具。toolsJson: [{name, description, inputSchema, risk}]。回傳 JSON。</summary>
+        public string RegisterTools(string toolsJson) => RegisterToolsHandler?.Invoke(toolsJson) ?? AgentOff;
+
+        /// <summary>訪客權限可用的工具清單（MCP tools/list 格式的 JSON 陣列）。</summary>
+        public string ListTools() => ListToolsHandler?.Invoke() ?? "[]";
+
+        /// <summary>以訪客身分呼叫工具。argsJson 為 JSON 物件字串。回傳 {ok, result} 或 {ok:false, error}。</summary>
+        public Task<string> CallTool(string name, string argsJson) => CallToolHandler?.Invoke(name, argsJson) ?? Task.FromResult(AgentOff);
+
+        #endregion
+
         #region 訊息通訊
 
         /// <summary>

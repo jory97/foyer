@@ -232,5 +232,7 @@ Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/
 2. 啟動 Foyer，MCP 位址為 `http://localhost:8765/mcp`。
 3. 連上 MCP client，例如 Claude Code：`claude mcp add --transport http foyer http://localhost:8765/mcp`
 
+網頁也可以登記自己的 `content_*` 工具，並以訪客身分呼叫工具，範例見 [samples/content-tools.html](samples/content-tools.html)（頁面網址須列在 `Agent.Content.AllowRegisterFrom`）。
+
 權限由 `Agent.Policy` 控制，所有呼叫記錄在 exe 目錄下的 `logs/agent-audit-YYYYMMDD.jsonl`。
 驗證：`powershell -ExecutionPolicy Bypass -File scripts\mcp-smoke.ps1`
