@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Foyer Desktop Application 技術文件 v3.1.11</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --primary-dark: #1557b0;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --info: #17a2b8;
+            --gray-100: #f8f9fa;
+            --gray-200: #e9ecef;
+            --gray-600: #666;
+            --gray-800: #333;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft JhengHei', 'Segoe UI', -apple-system, Arial, sans-serif;
+            line-height: 1.8;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            color: var(--gray-800);
+            background: #fff;
+        }
+        h1 {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+            margin-top: 40px;
+            font-size: 2em;
+        }
+        h2 {
+            color: var(--primary-dark);
+            border-bottom: 2px solid var(--gray-200);
+            padding-bottom: 10px;
+            margin-top: 45px;
+            font-size: 1.5em;
+        }
+        h3 {
+            color: var(--gray-800);
+            margin-top: 30px;
+            font-size: 1.2em;
+        }
+        h4 {
+            color: var(--gray-600);
+            margin-top: 20px;
+        }
+        code {
+            background: var(--gray-100);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', 'Fira Code', monospace;
+            font-size: 0.9em;
+            color: #e83e8c;
+        }
+        pre {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 0.85em;
+            line-height: 1.5;
+            margin: 15px 0;
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+        .keyword { color: #569cd6; }
+        .string { color: #ce9178; }
+        .comment { color: #6a9955; }
+        .type { color: #4ec9b0; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 0.95em;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: var(--gray-100);
+            font-weight: 600;
+        }
+        tr:nth-child(even) { background: #fafafa; }
+        tr:hover { background: #f5f5f5; }
+        .toc {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 25px 35px;
+            border-radius: 12px;
+            margin: 30px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .toc h3 { margin-top: 0; color: var(--primary); }
+        .toc ul { list-style: none; padding-left: 0; margin: 0; }
+        .toc > ul > li { margin: 12px 0; }
+        .toc ul ul { padding-left: 20px; margin-top: 8px; }
+        .toc ul ul li { margin: 6px 0; font-size: 0.9em; }
+        .toc a { color: var(--primary); text-decoration: none; }
+        .toc a:hover { text-decoration: underline; }
+        .architecture {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 25px;
+            border-radius: 8px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.75em;
+            white-space: pre;
+            overflow-x: auto;
+            line-height: 1.4;
+        }
+        .callout {
+            padding: 18px 22px;
+            border-left: 4px solid;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .callout-warning { background: #fff3cd; border-left-color: var(--warning); }
+        .callout-success { background: #d4edda; border-left-color: var(--success); }
+        .callout-info { background: #d1ecf1; border-left-color: var(--info); }
+        .callout-danger { background: #f8d7da; border-left-color: var(--danger); }
+        .callout strong { display: block; margin-bottom: 8px; }
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            color: white;
+        }
+        .badge-success { background: var(--success); }
+        .badge-warning { background: var(--warning); color: #333; }
+        .badge-info { background: var(--info); }
+        .badge-danger { background: var(--danger); }
+        hr {
+            border: none;
+            border-top: 1px solid var(--gray-200);
+            margin: 50px 0;
+        }
+        .file-tree {
+            background: var(--gray-100);
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.85em;
+            line-height: 1.6;
+        }
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .comparison > div {
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .comparison .before { background: #ffebee; border: 1px solid #ffcdd2; }
+        .comparison .after { background: #e8f5e9; border: 1px solid #c8e6c9; }
+        .ref-list { 
+            counter-reset: ref-counter; 
+            padding-left: 0;
+            list-style: none;
+        }
+        .ref-list li {
+            counter-increment: ref-counter;
+            margin: 15px 0;
+            padding-left: 35px;
+            position: relative;
+        }
+        .ref-list li::before {
+            content: "[" counter(ref-counter) "]";
+            position: absolute;
+            left: 0;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        @media print {
+            body { max-width: 100%; padding: 20px; }
+            pre { white-space: pre-wrap; word-wrap: break-word; }
+            .toc, h1, h2 { page-break-after: avoid; }
+            pre, table { page-break-inside: avoid; }
+            .callout { break-inside: avoid; }
+        }
+        @media (max-width: 768px) {
+            .comparison { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>🖥️ Foyer Desktop Application<br><small style="font-size:0.5em;color:#666">技術文件 v3.1.11</small></h1>
+
+<div class="toc">
+    <h3>📑 目錄</h3>
+    <ul>
+        <li><a href="#section1">1. 專案概述</a>
+            <ul>
+                <li><a href="#s1-1">1.1 專案背景與動機</a></li>
+                <li><a href="#s1-2">1.2 專案目標</a></li>
+                <li><a href="#s1-3">1.3 技術選型決策</a></li>
+            </ul>
+        </li>
+        <li><a href="#section2">2. 系統架構</a>
+            <ul>
+                <li><a href="#s2-1">2.1 整體架構圖</a></li>
+                <li><a href="#s2-2">2.2 檔案結構</a></li>
+                <li><a href="#s2-3">2.3 設計原則</a></li>
+            </ul>
+        </li>
+        <li><a href="#section3">3. 核心技術詳解</a>
+            <ul>
+                <li><a href="#s3-1">3.1 WebView2 技術</a></li>
+                <li><a href="#s3-2">3.2 OpenCV 攝像頭控制</a></li>
+                <li><a href="#s3-3">3.3 NAudio 音訊處理</a></li>
+                <li><a href="#s3-4">3.4 透明視窗技術</a></li>
+                <li><a href="#s3-5">3.5 WebView2 與 C# 互通（Host Object）</a></li>
+            </ul>
+        </li>
+        <li><a href="#section4">4. 模組說明</a></li>
+        <li><a href="#section5">5. 使用指南</a></li>
+        <li><a href="#section6">6. 開發指南</a></li>
+        <li><a href="#section7">7. 問題分析與解決方案</a>
+            <ul>
+                <li><a href="#s7-4">7.4 全螢幕時無法與網頁互動</a></li>
+                <li><a href="#s7-5">7.5 點選重新整理裝置後程式閃退</a></li>
+                <li><a href="#s7-6">7.6 UE 已啟動但未找到視窗</a></li>
+                <li><a href="#s7-7">7.7 啟用透明模式後網頁無法點選</a></li>
+                <li><a href="#s7-8">7.8 顯示設定的路徑與主視窗置頂（2026-02-23）</a></li>
+                <li><a href="#s7-9">7.9 隱藏時外部視窗同步全螢幕與螢幕模擬自訂儲存（2026-03-02）</a></li>
+                <li><a href="#s7-10">7.10 螢幕亮度與色彩（2026-03-02）</a></li>
+                <li><a href="#s7-11">7.11 LaunchApp 外部視窗自動置底 + 亮度滑桿立即同步（2026-03-05）</a></li>
+                <li><a href="#s7-12">7.12 發佈 exe 無法同步螢幕亮度之修正（2026-03-09）</a></li>
+            </ul>
+        </li>
+        <li><a href="#section8">8. 優化方向</a></li>
+        <li><a href="#section9">9. 故障排除</a></li>
+        <li><a href="#section10">10. 參考文獻</a></li>
+        <li><a href="#section11">11. 版本歷史</a>
+            <ul>
+                <li><a href="#section11-table">11.2 日期與事件統整表</a></li>
+            </ul>
+        </li>
+    </ul>
+</div>
+
+<hr>
+
+<!-- ==================== Section 1 ==================== -->
+<h2 id="section1">1. 專案概述</h2>
+
+<h3 id="s1-1">1.1 專案背景與動機</h3>
+
+<p>本專案旨在開發一個適用於 <strong>Windows IoT Kiosk 機台</strong> 的桌面應用程式，將 Foyer AI Avatar 前端與 Unreal Engine (UE) 渲染的 3D 角色結合，打造一個完整的 AI 虛擬助手自助服務系統。</p>
+
+<h4>🎯 應用場景</h4>
+<table>
+    <tr><th>場景</th><th>說明</th><th>需求</th></tr>
+    <tr><td>機場自助服務台</td><td>提供航班資訊、登機指引</td><td>語音互動、攝像頭人臉偵測</td></tr>
+    <tr><td>商場資訊站</td><td>商店導覽、優惠資訊</td><td>觸控操作、多語言支援</td></tr>
+    <tr><td>醫院掛號機</td><td>智慧掛號、科室導引</td><td>語音識別、無接觸操作</td></tr>
+    <tr><td>銀行 VTM</td><td>虛擬櫃員服務</td><td>人臉識別、安全驗證</td></tr>
+</table>
+
+<h4>❌ 傳統方案的問題</h4>
+<ul>
+    <li><strong>純 Chrome 瀏覽器</strong>：無法直接控制系統硬體，每次都要選擇 Screen Share</li>
+    <li><strong>Electron 應用</strong>：體積龐大（~150MB+），資源消耗高</li>
+    <li><strong>純 Web 應用</strong>：受限於瀏覽器安全策略，無法實現透明背景讓 UE 角色透出</li>
+</ul>
+
+<h3 id="s1-2">1.2 專案目標</h3>
+
+<div class="callout callout-success">
+    <strong>✅ 核心目標</strong>
+    <ol>
+        <li>使用 WebView2 (Chromium 核心) 顯示 Foyer 前端網頁</li>
+        <li>透明背景讓 UE 渲染的 Avatar 從後面透出</li>
+        <li>直接控制麥克風、喇叭、攝像頭等硬體</li>
+        <li>提供可隱藏/顯示的書籤式控制面板，不影響正常使用</li>
+        <li>支援設定檔（預設網址、自動啟動外部 exe），打包成單一 exe 適合 Kiosk 部署</li>
+    </ol>
+</div>
+
+<h3 id="s1-3">1.3 技術選型決策</h3>
+
+<table>
+    <tr><th>技術</th><th>選擇</th><th>原因</th></tr>
+    <tr>
+        <td>應用框架</td>
+        <td><strong>WPF (.NET 8)</strong></td>
+        <td>原生 Windows 支援、支援透明視窗、效能優異</td>
+    </tr>
+    <tr>
+        <td>網頁引擎</td>
+        <td><strong>WebView2</strong></td>
+        <td>Edge Chromium 核心、與 Chrome 完全相容、體積小</td>
+    </tr>
+    <tr>
+        <td>攝像頭控制</td>
+        <td><strong>OpenCV (OpenCvSharp)</strong></td>
+        <td>直接硬體存取、不受 Secure Context 限制、支援多後端</td>
+    </tr>
+    <tr>
+        <td>音訊控制</td>
+        <td><strong>NAudio</strong></td>
+        <td>.NET 最成熟的音訊庫、支援 WASAPI、文檔完善</td>
+    </tr>
+    <tr>
+        <td>裝置列舉</td>
+        <td><strong>WMI</strong></td>
+        <td>Windows 原生、可取得完整裝置資訊</td>
+    </tr>
+</table>
+
+<h4>技術比較：WebView2 vs 其他方案</h4>
+<table>
+    <tr><th>特性</th><th>WebView2</th><th>Electron</th><th>CEF</th><th>舊版 WebBrowser</th></tr>
+    <tr><td>渲染引擎</td><td>Chromium</td><td>Chromium</td><td>Chromium</td><td>IE/Edge Legacy</td></tr>
+    <tr><td>exe 體積</td><td>~190MB</td><td>~150MB+</td><td>~100MB+</td><td>小</td></tr>
+    <tr><td>記憶體使用</td><td>低</td><td>高</td><td>中</td><td>低</td></tr>
+    <tr><td>透明視窗</td><td>✅ 支援</td><td>⚠️ 有限</td><td>⚠️ 有限</td><td>❌ 不支援</td></tr>
+    <tr><td>原生整合</td><td>優秀</td><td>中等</td><td>中等</td><td>差</td></tr>
+    <tr><td>維護者</td><td>Microsoft</td><td>GitHub</td><td>社群</td><td>Microsoft (已棄用)</td></tr>
+</table>
+
+<hr>
+
+<!-- ==================== Section 2 ==================== -->
+<h2 id="section2">2. 系統架構</h2>
+
+<h3 id="s2-1">2.1 整體架構圖</h3>
+<p>下圖為目前 v3.1.x 之分層架構，含設定檔（DefaultUrl、LaunchApp）、書籤式控制面板與 JavaScript Bridge。</p>
+<div class="architecture">
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        Foyer Application                            │
+├──────────────────────────────────────────────────────────────────────────┤
+│   ┌───────────────────────────────────────────────────────────────────┐  │
+│   │ 設定與啟動 (appsettings.json)                                      │  │
+│   │ DefaultUrl → 起始網址/本機 HTML   LaunchApp → 自動啟動外部 exe      │  │
+│   └───────────────────────────────────────────────────────────────────┘  │
+│                                                                          │
+│   ┌─────────────────────────────────────────────────────────────────┐    │
+│   │                    UI Layer (WPF XAML)                          │    │
+│   │  ┌──────────────┐   ┌──────────────────────┐  ┌────────────────┐│    │
+│   │  │ 自訂標題列    │  │ 控制面板 (可隱藏)      │  │ WebView2       ││    │
+│   │  │ 拖動/最小化   │  │ • 網址列 (導航/刷新)   │  │ (透明背景)      ││    │
+│   │  │ 最大化/關閉   │  │ • 書籤列              │  │ ← Foyer 前端     ││    │
+│   │  └──────────────┘  │   視窗控制｜滑鼠穿透   │  └────────────────┘ │    │
+│   │                    │   麥克風｜喇叭｜攝像頭 │                     │    │
+│   │                    │   螢幕模擬｜重新整理   │                     │    │
+│   │                    │ • 內容區 (依書籤切換)  │                     │   │
+│   │                    └──────────────────────┘                     │    │
+│   └─────────────────────────────────────────────────────────────────┘    │
+│                                   │                                      │
+│   ┌───────────────────────────────┴───────────────────────────────────┐  │
+│   │                    Controller Layer (C#)                          │  │
+│   │  ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────────┐  │  │
+│   │  │ Microphone      │ │ Speaker         │ │ Camera              │  │  │
+│   │  │ Controller      │ │ Controller      │ │ ControllerOpenCV    │  │  │
+│   │  │ (Controllers/)  │ │ (Controllers/)  │ │ (Controllers/)      │  │  │
+│   │  │ • 列舉/音量      │ │ • 列舉/音量/靜音 │ │ • WMI 取名稱        │  │  │
+│   │  │ • 靜音          │  │ • 測試音效      │ │ • OpenCV 擷取       │  │  │
+│   │  └─────────────────┘ └─────────────────┘ └─────────────────────┘  │  │
+│   └───────────────────────────────────────────────────────────────────┘  │
+│                                   │                                      │
+│   ┌───────────────────────────────┴───────────────────────────────────┐  │
+│   │                    Bridge Layer                                   │  │
+│   │  ┌────────────────────────────────────────────────────────────┐   │  │
+│   │  │  JavaScript Bridge (AddHostObjectToScript "nativeHost")    │   │  │
+│   │  │  C# ↔ 網頁 雙向通訊 • 麥克風/喇叭/攝像頭 API • 事件推送       │   │  │
+│   │  └────────────────────────────────────────────────────────────┘   │  │
+│   └───────────────────────────────────────────────────────────────────┘  │
+├──────────────────────────────────────────────────────────────────────────┤
+│                         Windows API Layer                                │
+│   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐     │
+│   │ NAudio      │  │ OpenCvSharp │  │ WMI         │  │ Core Audio  │     │
+│   │ (音訊)      │   │ (視訊擷取)  │  │ (裝置管理)   │  │ API         │     │
+│   └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘     │
+└──────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                          Hardware Layer                                  │
+│   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐     │
+│   │ USB 麥克風  │   │ USB 喇叭   │    │ USB 攝像頭  │  │ 觸控螢幕    │     │
+│   └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘     │
+└──────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                       UE (Unreal Engine) Layer                           │
+│   ┌────────────────────────────────────────────────────────────────────┐ │
+│   │  3D Avatar 渲染 (可置於主視窗後方，透明區透出)                        │ │
+│   └────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────┘
+</div>
+
+<h3 id="s2-2">2.2 檔案結構</h3>
+
+<h4>📁 開發目錄：WebView control design/</h4>
+<table>
+    <tr><th style="width:35%">檔案名稱</th><th style="width:15%">類型</th><th>說明</th></tr>
+    <tr style="background:#e3f2fd"><td colspan="3"><strong>📦 專案設定</strong></td></tr>
+    <tr><td><code>app.ico</code></td><td>圖示</td><td>應用程式圖示（exe 與主視窗）；以 Resource 嵌入</td></tr>
+    <tr><td><code>FoyerApp.csproj</code></td><td>專案檔</td><td>NuGet、目標框架、ApplicationIcon、Resource 圖示</td></tr>
+    <tr><td><code>WebView control design.sln</code></td><td>解決方案</td><td>Visual Studio 解決方案檔</td></tr>
+    <tr><td><code>appsettings.json</code></td><td>設定檔</td><td>DefaultUrl、LaunchApp、Camera、Audio 等；建置時複製至輸出</td></tr>
+    
+    <tr style="background:#e8f5e9"><td colspan="3"><strong>🖥️ 主程式</strong></td></tr>
+    <tr><td><code>App.xaml</code></td><td>XAML</td><td>應用程式資源定義</td></tr>
+    <tr><td><code>App.xaml.cs</code></td><td>C#</td><td>應用程式入口點</td></tr>
+    <tr><td><code>MainWindow.xaml</code></td><td>XAML</td><td>主視窗 UI 佈局定義</td></tr>
+    <tr><td><code>MainWindow.xaml.cs</code></td><td>C#</td><td>主視窗邏輯（WebView2 配置、導航、LaunchApp、視窗控制、硬體 UI 綁定等，約 2100+ 行）</td></tr>
+    <tr style="background:#fff3e0"><td colspan="3"><strong>🎛️ 硬體控制器（Controllers/）</strong></td></tr>
+    <tr><td><code>Controllers/MicrophoneController.cs</code></td><td>C#</td><td>麥克風列舉、音量控制（NAudio）</td></tr>
+    <tr><td><code>Controllers/speaker_controller.cs</code></td><td>C#</td><td>喇叭列舉、音量控制、測試音效</td></tr>
+    <tr><td><code>CameraController.cs</code></td><td>C#</td><td>攝像頭控制器（WMI 版，備用；<code>Controllers/</code>）</td></tr>
+    <tr><td><code>Controllers/CameraControllerOpenCV.cs</code> ⭐</td><td>C#</td><td>攝像頭控制器（OpenCV 版，主要使用）</td></tr>
+    <tr style="background:#fce4ec"><td colspan="3"><strong>🔗 通訊橋接</strong></td></tr>
+    <tr><td><code>javascript_bridge.cs</code></td><td>C#</td><td>JavaScript Bridge：C# ↔ 網頁雙向通訊，供網頁呼叫麥克風/喇叭/攝像頭 API（<code>AddHostObjectToScript</code> 註冊為 <code>nativeHost</code>）</td></tr>
+    <tr style="background:#f3e5f5"><td colspan="3"><strong>📄 文件</strong></td></tr>
+    <tr><td><code>Docs/Foyer_技術文件.html</code></td><td>HTML</td><td>本技術文件</td></tr>
+    <tr><td><code>README.md</code></td><td>Markdown</td><td>專案說明文件</td></tr>
+</table>
+
+<h4>📁 發佈目錄：Foyer-Release/</h4>
+<table>
+    <tr><th style="width:35%">檔案名稱</th><th style="width:15%">大小</th><th>說明</th></tr>
+    <tr style="background:#c8e6c9"><td><code>FoyerApp.exe</code> 🚀</td><td>~190 MB</td><td>單一執行檔（Self-contained，含 .NET Runtime）</td></tr>
+    <tr style="background:#c8e6c9"><td><code>啟動 Foyer.bat</code> 🚀</td><td>~1 KB</td><td>快捷啟動批次檔（雙擊即可啟動主程式）</td></tr>
+    <tr><td><code>README.txt</code></td><td>~2 KB</td><td>快速使用說明（啟動方式、檔案說明、注意事項）</td></tr>
+    <tr><td><code>FoyerApp.pdb</code></td><td>~15 MB</td><td>除錯符號檔（可選，用於錯誤追蹤）</td></tr>
+    <tr><td><code>_Languages/</code></td><td>~10 MB</td><td>多語言資源檔案夾（包含 13 個語言：cs, de, es, fr, it, ja, ko, pl, pt-BR, ru, tr, zh-Hans, zh-Hant）</td></tr>
+    <tr><td><code>*.dll</code>（150+ 個檔案）</td><td>~250 MB</td><td>.NET Runtime 和第三方庫（NAudio, OpenCV, WebView2 等）</td></tr>
+    <tr><td><code>appsettings.json</code></td><td>~2 KB</td><td>與 exe 同目錄；啟動時讀取 DefaultUrl、LaunchApp 等</td></tr>
+    <tr><td><code>Foyer_技術文件.html</code></td><td>~60 KB</td><td>本技術文件（可從專案 <code>Docs/</code> 複製）</td></tr>
+</table>
+
+<div class="callout callout-info">
+    <strong>💡 v2.9 資料夾整理改善</strong>
+    <ul>
+        <li>語言資源檔案夾移至 <code>_Languages/</code> 子目錄，根目錄更整潔</li>
+        <li>新增 <code>啟動 Foyer.bat</code> 批次檔，使用者可直接雙擊啟動，無需尋找 exe</li>
+        <li>新增 <code>README.txt</code> 說明文件，提供啟動指引和檔案說明</li>
+        <li>所有 DLL 檔案保留在根目錄（執行檔載入相依組件的必要位置）</li>
+    </ul>
+</div>
+
+<h4>📊 檔案關係圖</h4>
+<div class="architecture" style="font-size:0.8em">
+┌─────────────────────────────────────────────────────────────────┐
+│                    WebView control design/                       │
+├─────────────────────────────────────────────────────────────────┤
+│   ┌─────────────────┐         ┌─────────────────────────────┐   │
+│   │ App.xaml(.cs)   │────────▶│ MainWindow.xaml(.cs)        │   │
+│   │ (應用程式入口)  │         │ (主視窗 UI + 邏輯)          │   │
+│   └─────────────────┘         │ 讀取 appsettings.json       │   │
+│                               │ (DefaultUrl, LaunchApp)     │   │
+│                               └──────────────┬──────────────┘   │
+│                                              │                   │
+│                      ┌───────────────────────┼───────────────┐  │
+│                      │                       │               │  │
+│                      ▼                       ▼               ▼  │
+│   ┌─────────────────────┐  ┌─────────────────────┐  ┌─────────────────┐ │
+│   │ Controllers/        │  │ Controllers/        │  │ Controllers/    │ │
+│   │ MicrophoneController│  │ CameraController    │  │ speaker_        │ │
+│   │ .cs    NAudio       │  │ OpenCV.cs ⭐        │  │ controller.cs   │ │
+│   │                     │  │   OpenCvSharp       │  │   NAudio        │ │
+│   └─────────────────────┘  └─────────────────────┘  └─────────────────┘ │
+│                      │                       │               │  │
+│                      └───────────────────────┴───────────────┘  │
+│                                              │                   │
+│   ┌──────────────────────────────────────────▼───────────────┐  │
+│   │ javascript_bridge.cs  (nativeHost • C# ↔ 網頁)            │  │
+│   └──────────────────────────────────────────────────────────┘  │
+│   ┌──────────────────────────────────────────────────────────┐   │
+│   │ appsettings.json  (DefaultUrl, LaunchApp, Camera, Audio) │   │
+│   └──────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              │ dotnet publish
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    Foyer-Release/                           │
+├─────────────────────────────────────────────────────────────────┤
+│   📦 FoyerApp.exe   appsettings.json                   │
+│   📄 FoyerApp.pdb   README.txt   Foyer_技術文件    │
+│   📁 _Languages/   📁 *.dll (Runtime + 第三方庫)                │
+└─────────────────────────────────────────────────────────────────┘
+</div>
+
+<h3 id="s2-3">2.3 設計原則</h3>
+
+<table>
+    <tr><th>原則</th><th>實作方式</th><th>好處</th></tr>
+    <tr>
+        <td><strong>分層架構</strong><br>(Layered Architecture)</td>
+        <td>UI → Controller → API → Hardware</td>
+        <td>職責清晰、易於維護</td>
+    </tr>
+    <tr>
+        <td><strong>關注點分離</strong><br>(Separation of Concerns)</td>
+        <td>每個 Controller 只負責一種硬體</td>
+        <td>模組獨立、可單獨測試</td>
+    </tr>
+    <tr>
+        <td><strong>非同步設計</strong><br>(Async/Await)</td>
+        <td>所有硬體操作使用 async 方法</td>
+        <td>UI 不阻塞、體驗流暢</td>
+    </tr>
+    <tr>
+        <td><strong>事件驅動</strong><br>(Event-Driven)</td>
+        <td>使用 EventHandler 傳遞狀態變化</td>
+        <td>解耦、響應式</td>
+    </tr>
+    <tr>
+        <td><strong>資源管理</strong><br>(IDisposable)</td>
+        <td>所有 Controller 實作 IDisposable</td>
+        <td>正確釋放資源</td>
+    </tr>
+    <tr>
+        <td><strong>設定驅動</strong><br>(Config-Driven)</td>
+        <td>appsettings.json（DefaultUrl、LaunchApp、Camera、Audio）決定啟動行為與預設值</td>
+        <td>部署時不需改程式碼、同一 exe 可適應不同環境</td>
+    </tr>
+</table>
+
+<hr>
+
+<!-- ==================== Section 3 ==================== -->
+<h2 id="section3">3. 核心技術詳解</h2>
+
+<h3 id="s3-1">3.1 WebView2 技術</h3>
+
+<h4>什麼是 WebView2？</h4>
+<p>WebView2 是 Microsoft 提供的網頁嵌入控制項，基於 <strong>Edge Chromium 核心</strong>（與 Google Chrome 使用相同的 Blink 引擎 + V8 JavaScript 引擎）。</p>
+
+<h4>初始化流程</h4>
+<pre><code><span class="comment">// 1. XAML 定義</span>
+&lt;wv2:WebView2 x:Name="WebView" 
+              DefaultBackgroundColor="Transparent"/&gt;
+
+<span class="comment">// 2. 確保 Runtime 已載入</span>
+<span class="keyword">await</span> WebView.EnsureCoreWebView2Async();
+
+<span class="comment">// 3. 配置設定</span>
+WebView.DefaultBackgroundColor = System.<span class="type">Drawing</span>.Color.Transparent;
+WebView.CoreWebView2.Settings.AreDevToolsEnabled = <span class="keyword">true</span>;
+WebView.CoreWebView2.Settings.IsScriptEnabled = <span class="keyword">true</span>;
+
+<span class="comment">// 4. 自動允許攝像頭/麥克風權限</span>
+WebView.CoreWebView2.PermissionRequested += (s, e) =&gt; {
+    <span class="keyword">if</span> (e.PermissionKind == CoreWebView2PermissionKind.Camera ||
+        e.PermissionKind == CoreWebView2PermissionKind.Microphone)
+    {
+        e.State = CoreWebView2PermissionState.Allow;
+    }
+};
+
+<span class="comment">// 5. 導航到目標網址</span>
+WebView.CoreWebView2.Navigate(<span class="string">"http://localhost:9000"</span>);</code></pre>
+
+<h4>透明背景設定</h4>
+<div class="callout callout-info">
+    <strong>💡 關鍵設定</strong>
+    為了讓 UE 的 Avatar 從 WebView2 後面透出來，需要同時設定：
+    <ol>
+        <li>WPF Window: <code>WindowStyle="None" AllowsTransparency="True" Background="Transparent"</code></li>
+        <li>WebView2: <code>DefaultBackgroundColor="Transparent"</code></li>
+        <li>網頁 CSS: <code>body { background: transparent; }</code></li>
+    </ol>
+</div>
+
+<h3 id="s3-2">3.2 OpenCV 攝像頭控制</h3>
+
+<h4>為什麼選擇 OpenCV？</h4>
+
+<div class="comparison">
+    <div class="before">
+        <strong>❌ WebView2 + getUserMedia 的問題</strong>
+        <ul>
+            <li>需要 Secure Context（HTTPS 或 localhost）</li>
+            <li>NavigateToString() 無法使用攝像頭</li>
+            <li>被其他程式佔用時無法偵測</li>
+            <li>無法指定使用哪個後端 API</li>
+        </ul>
+    </div>
+    <div class="after">
+        <strong>✅ OpenCV 的優勢</strong>
+        <ul>
+            <li>直接硬體存取，不受瀏覽器限制</li>
+            <li>支援多種後端（DirectShow, MSMF）</li>
+            <li>可偵測攝像頭是否被佔用</li>
+            <li>跨平台支援（Windows, Linux, Mac）</li>
+        </ul>
+    </div>
+</div>
+
+<h4>OpenCV 攝像頭控制流程</h4>
+<pre><code><span class="comment">// 1. 使用 WMI 取得攝像頭名稱</span>
+<span class="keyword">private</span> List&lt;<span class="keyword">string</span>&gt; GetCameraNamesByWMI()
+{
+    <span class="keyword">var</span> names = <span class="keyword">new</span> List&lt;<span class="keyword">string</span>&gt;();
+    <span class="keyword">using</span> (<span class="keyword">var</span> searcher = <span class="keyword">new</span> <span class="type">ManagementObjectSearcher</span>(
+        <span class="string">"SELECT * FROM Win32_PnPEntity WHERE PNPClass = 'Camera'"</span>))
+    {
+        <span class="keyword">foreach</span> (<span class="type">ManagementObject</span> device <span class="keyword">in</span> searcher.Get())
+        {
+            names.Add(device[<span class="string">"Name"</span>]?.ToString());
+        }
+    }
+    <span class="keyword">return</span> names;
+}
+
+<span class="comment">// 2. 使用 OpenCV 開啟攝像頭（嘗試多種後端）</span>
+<span class="keyword">var</span> backends = <span class="keyword">new</span>[]
+{
+    (VideoCaptureAPIs.DSHOW, <span class="string">"DirectShow"</span>),      <span class="comment">// Windows 優先</span>
+    (VideoCaptureAPIs.MSMF, <span class="string">"Media Foundation"</span>), <span class="comment">// Windows 備用</span>
+    (VideoCaptureAPIs.ANY, <span class="string">"自動選擇"</span>)            <span class="comment">// 最後嘗試</span>
+};
+
+<span class="keyword">foreach</span> (<span class="keyword">var</span> (api, name) <span class="keyword">in</span> backends)
+{
+    _capture = <span class="keyword">new</span> <span class="type">VideoCapture</span>(cameraIndex, api);
+    <span class="keyword">if</span> (_capture.IsOpened())
+    {
+        <span class="comment">// 嘗試讀取一幀確認真的可用</span>
+        <span class="keyword">using</span> (<span class="keyword">var</span> testFrame = <span class="keyword">new</span> <span class="type">Mat</span>())
+        {
+            <span class="keyword">if</span> (_capture.Read(testFrame) && !testFrame.Empty())
+            {
+                Console.WriteLine($<span class="string">"✅ {name} 後端成功！"</span>);
+                <span class="keyword">break</span>;
+            }
+        }
+    }
+}
+
+<span class="comment">// 3. 啟動擷取執行緒</span>
+_ = Task.Run(() =&gt; CaptureLoop(_cancellationToken));
+
+<span class="comment">// 4. 轉換 Mat 到 WPF BitmapSource</span>
+<span class="keyword">private</span> <span class="type">BitmapSource</span>? MatToBitmapSource(<span class="type">Mat</span> mat)
+{
+    <span class="keyword">return</span> <span class="type">BitmapSource</span>.Create(
+        mat.Width, mat.Height,
+        96, 96,
+        <span class="type">PixelFormats</span>.Bgr24,
+        <span class="keyword">null</span>,
+        mat.Data,
+        mat.Height * mat.Width * 3,
+        mat.Width * 3
+    );
+}</code></pre>
+
+<h4>攝像頭鏡像處理</h4>
+<p>為了讓使用者看到「照鏡子」的效果（左右對調），在 XAML 中使用 RenderTransform：</p>
+<pre><code>&lt;Image x:Name="CameraPreviewImage"&gt;
+    &lt;Image.RenderTransform&gt;
+        &lt;ScaleTransform ScaleX="-1"/&gt;  <span class="comment">&lt;!-- 水平翻轉 --&gt;</span>
+    &lt;/Image.RenderTransform&gt;
+    &lt;Image.RenderTransformOrigin&gt;
+        &lt;Point X="0.5" Y="0.5"/&gt;  <span class="comment">&lt;!-- 以中心點翻轉 --&gt;</span>
+    &lt;/Image.RenderTransformOrigin&gt;
+&lt;/Image&gt;</code></pre>
+
+<h3 id="s3-3">3.3 NAudio 音訊處理</h3>
+
+<h4>核心類別</h4>
+<table>
+    <tr><th>類別</th><th>用途</th><th>說明</th></tr>
+    <tr>
+        <td><code>MMDeviceEnumerator</code></td>
+        <td>列舉音訊裝置</td>
+        <td>取得所有麥克風/喇叭</td>
+    </tr>
+    <tr>
+        <td><code>AudioEndpointVolume</code></td>
+        <td>音量控制</td>
+        <td>讀取/設定主音量</td>
+    </tr>
+    <tr>
+        <td><code>WasapiOut</code></td>
+        <td>音訊輸出</td>
+        <td>播放測試音效到指定裝置</td>
+    </tr>
+    <tr>
+        <td><code>BufferedWaveProvider</code></td>
+        <td>音訊緩衝</td>
+        <td>提供音訊資料給播放器</td>
+    </tr>
+</table>
+
+<h4>測試音效實作</h4>
+<pre><code><span class="comment">// 產生 440Hz 正弦波（A4 音符）</span>
+<span class="keyword">var</span> sampleRate = 44100;
+<span class="keyword">var</span> frequency = 440.0;
+<span class="keyword">var</span> samples = <span class="keyword">new</span> <span class="keyword">float</span>[sampleRate]; <span class="comment">// 1 秒</span>
+
+<span class="keyword">for</span> (<span class="keyword">int</span> i = 0; i &lt; samples.Length; i++)
+{
+    samples[i] = (<span class="keyword">float</span>)(0.5 * Math.Sin(2 * Math.PI * frequency * i / sampleRate));
+}
+
+<span class="comment">// 轉換為 byte[] 並播放</span>
+<span class="keyword">var</span> provider = <span class="keyword">new</span> <span class="type">BufferedWaveProvider</span>(<span class="keyword">new</span> <span class="type">WaveFormat</span>(sampleRate, 32, 1));
+provider.AddSamples(byteData, 0, byteData.Length);
+
+<span class="keyword">using</span> (<span class="keyword">var</span> output = <span class="keyword">new</span> <span class="type">WasapiOut</span>(selectedDevice, AudioClientShareMode.Shared, <span class="keyword">true</span>, 0))
+{
+    output.Init(provider);
+    output.Play();
+    Thread.Sleep(1000);
+}</code></pre>
+
+<h3 id="s3-4">3.4 透明視窗技術</h3>
+
+<h4>實作要點</h4>
+<pre><code><span class="comment">&lt;!-- Window 設定 --&gt;</span>
+&lt;Window WindowStyle="None"           <span class="comment">&lt;!-- 移除標準邊框 --&gt;</span>
+        AllowsTransparency="True"     <span class="comment">&lt;!-- 允許透明 --&gt;</span>
+        Background="Transparent"&gt;     <span class="comment">&lt;!-- 背景透明 --&gt;</span>
+
+<span class="comment">&lt;!-- 自訂標題列 --&gt;</span>
+&lt;Border Background="#2D2D2D" 
+        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"&gt;
+    &lt;Grid&gt;
+        &lt;TextBlock Text="Foyer" Foreground="White"/&gt;
+        &lt;StackPanel Orientation="Horizontal" HorizontalAlignment="Right"&gt;
+            &lt;Button Content="—" Click="MinimizeButton_Click"/&gt;
+            &lt;Button Content="☐" Click="MaximizeButton_Click"/&gt;
+            &lt;Button Content="✕" Click="CloseButton_Click"/&gt;
+        &lt;/StackPanel&gt;
+    &lt;/Grid&gt;
+&lt;/Border&gt;</code></pre>
+
+<pre><code><span class="comment">// 拖動視窗</span>
+<span class="keyword">private void</span> TitleBar_MouseLeftButtonDown(<span class="keyword">object</span> sender, <span class="type">MouseButtonEventArgs</span> e)
+{
+    <span class="keyword">if</span> (e.ClickCount == 2)
+        MaximizeButton_Click(sender, e);  <span class="comment">// 雙擊最大化</span>
+    <span class="keyword">else</span>
+        DragMove();  <span class="comment">// 拖動</span>
+}</code></pre>
+
+<h4>透明視窗與網頁互動</h4>
+<p>使用 <code>AllowsTransparency="True"</code> 與 <code>Background="Transparent"</code> 時，WPF 在部分環境下會讓<strong>完全透明區域不參與點擊測試</strong>，導致點擊、打字無法傳到 WebView2。</p>
+<p><strong>處理方式：</strong></p>
+<ul>
+    <li>WebView2 外層 Border 改為 <code>Background="#01000000"</code>（極低不透明度），視覺仍為透明，但可正常接收點擊與鍵盤。</li>
+    <li>右下角浮動按鈕使用 <code>Placement="Custom"</code>，Popup 僅按鈕大小、定位在右下角，不設全寬，避免 Popup 擋住整個視窗的輸入。</li>
+</ul>
+
+<h3 id="s3-5">3.5 WebView2 與 C# 互通（Host Object）</h3>
+<p>WebView2 提供 <code>AddHostObjectToScript(name, object)</code>，可將 C# 物件暴露給網頁端，網頁透過 <code>window.chrome.webview.hostObjects.{name}</code> 存取。本專案將 <code>JavaScriptBridge</code> 註冊為 <code>nativeHost</code>。</p>
+<h4>技術要點</h4>
+<ul>
+    <li><strong>COM 可見：</strong>Bridge 類別需加上 <code>[ComVisible(true)]</code>、<code>[ClassInterface(ClassInterfaceType.AutoDual)]</code>，以便 WebView2 透過 COM 與 C# 互通。</li>
+    <li><strong>非同步方法：</strong>C# 的 <code>Task&lt;T&gt;</code> / <code>async Task</code> 在 JavaScript 端會變成 Promise，須使用 <code>await</code> 或 <code>.then()</code>。</li>
+    <li><strong>STA 執行緒：</strong>NAudio 等元件在部分機台需於 UI 執行緒（STA）執行，Bridge 建構時傳入 <code>Dispatcher</code>，在呼叫 <code>GetMicrophoneVolume</code>、<code>SetSpeakerVolume</code> 等前以 <code>Dispatcher.InvokeAsync</code> 切回 UI 執行緒，避免網頁讀到音量為 0。</li>
+</ul>
+<p>完整 API 與事件說明見 §4.4。</p>
+
+<hr>
+
+<!-- ==================== Section 4 ==================== -->
+<h2 id="section4">4. 模組說明</h2>
+
+<h3>4.1 MainWindow.xaml / MainWindow.xaml.cs</h3>
+<p><span class="badge badge-info">約 2100+ 行</span> 主視窗，包含所有 UI 與核心邏輯：WebView2 配置與導航、LaunchApp、視窗控制、滑鼠穿透、硬體控制面板與書籤切換。</p>
+
+<h4>UI 結構</h4>
+<pre><code>Window (透明、自訂標題列)
+└── Grid (多行)
+    ├── Row 0: 自訂標題列 (拖動 / 最小化 / 最大化 / 關閉)
+    ├── Row 1: ShowPanelBar (隱藏時的 ▼ 浮動按鈕，Popup 僅按鈕大小)
+    ├── Row 2: ControlPanel (控制面板，可隱藏)
+    │   ├── 網址列 (導航、刷新、前後頁)
+    │   ├── 書籤列 (視窗控制 | 滑鼠穿透 | 麥克風 | 喇叭 | 攝像頭 | 螢幕模擬 | 重新整理裝置)
+    │   └── 內容區 (依書籤切換：視窗控制 / 滑鼠穿透 / 麥克風 / 喇叭 / 攝像頭 / 螢幕模擬 / 重新整理)
+    │       ├── 麥克風: 下拉選單 + 音量滑桿
+    │       ├── 喇叭: 下拉選單 + 音量滑桿 + 測試按鈕
+    │       ├── 攝像頭: 下拉選單 + OpenCV 預覽 + 鏡像
+    │       └── 其餘書籤對應按鈕與狀態文字
+    ├── Row 3: GridSplitter (可選)
+    └── Row 4: WebView2 (主要網頁顯示區，透明背景；外層 Border #01000000 以接收輸入)</code></pre>
+
+<h3>4.2 CameraControllerOpenCV.cs</h3>
+<p><span class="badge badge-success">核心模組</span> OpenCV 攝像頭控制器（<code>Controllers/</code>）</p>
+
+<table>
+    <tr><th>方法</th><th>功能</th></tr>
+    <tr><td><code>GetAvailableCamerasAsync()</code></td><td>結合 WMI 取名稱 + OpenCV 驗證可用性</td></tr>
+    <tr><td><code>StartCameraAsync(index)</code></td><td>開啟攝像頭，嘗試多種後端</td></tr>
+    <tr><td><code>StopCameraAsync()</code></td><td>停止擷取，釋放資源</td></tr>
+    <tr><td><code>CapturePhotoAsync()</code></td><td>拍攝單張照片</td></tr>
+</table>
+
+<table>
+    <tr><th>事件</th><th>功能</th></tr>
+    <tr><td><code>FrameReceived</code></td><td>每幀觸發，提供 BitmapSource</td></tr>
+    <tr><td><code>StatusChanged</code></td><td>狀態變化通知</td></tr>
+</table>
+
+<h3>4.3 MicrophoneController.cs / speaker_controller.cs</h3>
+<p>音訊裝置控制器，基於 NAudio，位於 <code>Controllers/</code>。</p>
+
+<h3>4.4 JavaScript Bridge（javascript_bridge.cs）</h3>
+<p><span class="badge badge-info">C# ↔ 網頁雙向通訊</span> 透過 WebView2 的 <code>AddHostObjectToScript</code> 將 C# 物件暴露給網頁，網頁可非同步呼叫麥克風、喇叭、攝像頭等 API，並透過事件接收 C# 推送的狀態變化。</p>
+
+<h4>註冊方式</h4>
+<p>在 <code>CoreWebView2</code> 建立完成後（<code>EnsureCoreWebView2Async</code> 之後），主程式建立 <code>JavaScriptBridge</code> 實例並呼叫：</p>
+<pre><code><span class="comment">// 註冊為 host object，名稱 "nativeHost"</span>
+WebView.CoreWebView2.AddHostObjectToScript(<span class="string">"nativeHost"</span>, bridge);
+
+<span class="comment">// 網頁端存取方式（非同步方法需 await）</span>
+<span class="keyword">const</span> host = window.chrome.webview.hostObjects.nativeHost;</code></pre>
+<p>Bridge 建構時需傳入 <code>Dispatcher</code>（UI 執行緒），以便麥克風/喇叭等 NAudio 相關呼叫在 STA 執行，避免部分機台讀到音量為 0。</p>
+
+<h4>網頁端 API（JavaScript 呼叫 C#）</h4>
+<table>
+    <tr><th style="width:32%">方法（皆為 async）</th><th style="width:18%">回傳</th><th>說明</th></tr>
+    <tr style="background:#e3f2fd"><td colspan="3"><strong>麥克風</strong></td></tr>
+    <tr><td><code>SetMicrophoneVolume(volume)</code></td><td>Promise&lt;bool&gt;</td><td>設定麥克風音量，0–100</td></tr>
+    <tr><td><code>GetMicrophoneVolume()</code></td><td>Promise&lt;float&gt;</td><td>取得目前麥克風音量</td></tr>
+    <tr><td><code>GetAvailableMicrophones()</code></td><td>Promise&lt;string&gt;</td><td>回傳 JSON 陣列：<code>[{name, deviceId, isDefault}]</code></td></tr>
+    <tr><td><code>SetMicrophone(deviceId)</code></td><td>Promise&lt;bool&gt;</td><td>切換至指定 deviceId 的麥克風</td></tr>
+    <tr style="background:#e8f5e9"><td colspan="3"><strong>喇叭</strong></td></tr>
+    <tr><td><code>SetSpeakerVolume(volume)</code></td><td>Promise&lt;bool&gt;</td><td>設定喇叭音量，0–100</td></tr>
+    <tr><td><code>GetSpeakerVolume()</code></td><td>Promise&lt;float&gt;</td><td>取得喇叭音量</td></tr>
+    <tr><td><code>SetSpeakerMute(mute)</code></td><td>Promise&lt;bool&gt;</td><td>設定靜音（true/false）</td></tr>
+    <tr><td><code>GetSpeakerMute()</code></td><td>Promise&lt;bool&gt;</td><td>取得靜音狀態</td></tr>
+    <tr style="background:#fff3e0"><td colspan="3"><strong>攝像頭</strong></td></tr>
+    <tr><td><code>GetAvailableCameras()</code></td><td>Promise&lt;string&gt;</td><td>回傳 JSON：<code>[{name, deviceId, isEnabled, status}]</code></td></tr>
+    <tr><td><code>EnableCamera(deviceId)</code></td><td>Promise&lt;bool&gt;</td><td>啟用指定攝像頭</td></tr>
+    <tr><td><code>DisableCamera(deviceId)</code></td><td>Promise&lt;bool&gt;</td><td>停用指定攝像頭</td></tr>
+    <tr style="background:#f3e5f5"><td colspan="3"><strong>公用／除錯</strong></td></tr>
+    <tr><td><code>Echo(message)</code></td><td>string</td><td>同步回傳 <code>Echo from C#: {message}</code></td></tr>
+    <tr><td><code>GetSystemInfo()</code></td><td>string</td><td>JSON：<code>{os, machineName, userName, version}</code></td></tr>
+    <tr><td><code>UpdateTransparentRegion(x,y,w,h)</code></td><td>void</td><td>通知 C# 透明區域（UE 用）</td></tr>
+    <tr><td><code>OnMouseEnterTransparentRegion()</code> / <code>OnMouseLeaveTransparentRegion()</code></td><td>void</td><td>滑鼠進出透明區域事件</td></tr>
+    <tr><td><code>ReceiveMessage(message)</code></td><td>void</td><td>由網頁呼叫，將訊息傳給 C# 的 <code>onMessageReceived</code> 回調</td></tr>
+</table>
+
+<h4>C# 推送到網頁（MessageFromCSharp 事件）</h4>
+<p>Bridge 提供 <code>MessageFromCSharp</code> 事件；主程式訂閱後將字串透過 <code>ExecuteScriptAsync</code> 注入到網頁，網頁可監聽自訂事件或 <code>window.chrome.webview</code> 的訊息。推送內容為 JSON 字串，例如：</p>
+<ul>
+    <li><code>{"event":"micVolumeChanged","volume":50}</code></li>
+    <li><code>{"event":"speakerVolumeChanged","volume":80}</code>、<code>{"event":"speakerMuteChanged","muted":true}</code></li>
+    <li><code>{"event":"microphoneChanged","deviceId":"..."}</code></li>
+    <li><code>{"event":"cameraEnabled","deviceId":"..."}</code> / <code>cameraDisabled</code></li>
+    <li><code>{"event":"error","message":"..."}</code></li>
+</ul>
+
+<h4>JavaScript 呼叫範例</h4>
+<pre><code><span class="comment">// 取得與設定麥克風音量（需 await，因 C# 端為 Task）</span>
+<span class="keyword">const</span> host = window.chrome.webview.hostObjects.nativeHost;
+<span class="keyword">const</span> vol = <span class="keyword">await</span> host.getMicrophoneVolume();
+<span class="keyword">await</span> host.setMicrophoneVolume(50);
+
+<span class="comment">// 取得麥克風列表（JSON 字串）</span>
+<span class="keyword">const</span> json = <span class="keyword">await</span> host.getAvailableMicrophones();
+<span class="keyword">const</span> mics = JSON.parse(json);</code></pre>
+
+<hr>
+
+<!-- ==================== Section 5 ==================== -->
+<h2 id="section5">5. 使用指南</h2>
+
+<h3>5.1 系統需求</h3>
+<table>
+    <tr><th>項目</th><th>需求</th></tr>
+    <tr><td>作業系統</td><td>Windows 10 1903+ / Windows 11 / Windows IoT</td></tr>
+    <tr><td>WebView2 Runtime</td><td>自動包含（Evergreen 模式）</td></tr>
+    <tr><td>硬體</td><td>USB 攝像頭、麥克風、喇叭</td></tr>
+    <tr><td>網路</td><td>需要連接到 Foyer 後端服務</td></tr>
+</table>
+
+<h3>5.2 安裝與執行</h3>
+<ol>
+    <li>將 <code>Foyer-Release</code> 資料夾複製到目標機器</li>
+    <li>啟動應用程式（任選一種方式）：
+        <ul>
+            <li><strong>方式 1（推薦）</strong>：雙擊 <code>啟動 Foyer.bat</code> 批次檔</li>
+            <li><strong>方式 2</strong>：雙擊 <code>FoyerApp.exe</code></li>
+        </ul>
+    </li>
+    <li>首次執行會自動初始化 WebView2 Runtime（約需 2-5 秒）</li>
+    <li>查看 <code>README.txt</code> 了解檔案說明和注意事項</li>
+</ol>
+
+<div class="callout callout-success">
+    <strong>✅ v2.9 新增：快捷啟動批次檔</strong>
+    <p>為了方便使用者快速啟動應用程式，v2.9 新增了 <code>啟動 Foyer.bat</code> 批次檔。相較於直接執行 exe，批次檔的優勢：</p>
+    <ul>
+        <li>檔名更直觀（中文命名），使用者一眼就能識別</li>
+        <li>可在批次檔中加入啟動前檢查、啟動參數、錯誤處理等邏輯</li>
+        <li>未來可擴展為啟動器，加入自動更新、環境檢測等功能</li>
+    </ul>
+</div>
+
+<h3>5.3 操作說明</h3>
+
+<h4>網頁導航</h4>
+<ul>
+    <li><strong>導航至網址</strong>：在網址列輸入 URL，按 <kbd>Enter</kbd> 或點擊「前往」按鈕</li>
+    <li><strong>刷新網頁</strong>（<span class="badge badge-success">v2.9 新增</span>）：
+        <ul>
+            <li>點擊網址列旁的「🔄 刷新」按鈕</li>
+            <li>或按下 <kbd>F5</kbd> 快捷鍵（與一般瀏覽器一致）</li>
+        </ul>
+    </li>
+    <li><strong>螢幕模擬</strong>：點擊「📐 螢幕模擬」按鈕，開啟獨立視窗。可從下拉清單選預設或「自訂...」；選自訂時會顯示<strong>寬、高</strong>與<strong>名稱</strong>欄位，填寫後按「儲存並命名」可將此尺寸存入清單供下次選用；名稱與「儲存並命名」按鈕獨立一列，避免按鈕被遮住。</li>
+</ul>
+
+<h4>控制面板</h4>
+<ul>
+    <li><strong>隱藏</strong>：點擊控制面板底部的 <code>▲</code>（標題列會同步隱藏，並<strong>自動進入全螢幕</strong>）</li>
+    <li><strong>顯示</strong>（Kiosk 機台無鍵盤時使用）：
+        <ul>
+            <li><strong>右下角浮動按鈕</strong>：全螢幕時右下角會出現淺色圓形按鈕 <code>▼</code>（Popup 覆蓋，無底部條），點擊即可顯示控制面板並還原視窗</li>
+            <li>按下 <kbd>Escape</kbd> 鍵（有鍵盤時）</li>
+            <li>或將滑鼠移到視窗最頂部邊緣</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>視窗控制（外部視窗對齊與層級）</h4>
+<p>書籤「視窗控制」內提供四個按鈕，用於將<strong>已找到的外部視窗</strong>（例如 UE 或 LaunchApp 指定的 exe）與主視窗對齊位置與大小，並可選擇是否將該視窗送到底層。</p>
+<table>
+    <tr><th style="width:22%">按鈕</th><th style="width:28%">方法／行為</th><th>說明</th></tr>
+    <tr><td>🔍 尋找視窗</td><td><code>FindWindowButton_Click()</code> → <code>UEWindowManager.FindUEWindow()</code> 或依 <code>_launchedExternalProcessName</code> 搜尋</td><td>搜尋標題含「UEProject」「Unreal Engine」的視窗，或依 LaunchApp 設定的程序名稱找主視窗</td></tr>
+    <tr><td>📐 同步位置</td><td><code>SyncPositionButton_Click()</code> → <code>_ueWindowManager.Enable()</code> → <code>SyncUEWindowPosition()</code></td><td><strong>僅對齊</strong>外部視窗的位置與大小與主視窗（WPF）一致，<strong>不改變 Z-order</strong>（使用 <code>HWND_NOTOPMOST</code>），視窗維持可見、不會被送到底層。若需將外部視窗置於主程式後方，請再按「視窗層級」</td></tr>
+    <tr><td>🔝 視窗層級</td><td><code>EnsureWindowOrderButton_Click()</code> → <code>_ueWindowManager.PutExternalWindowBehind()</code></td><td>將<strong>已同步過</strong>的外部視窗送到底層（<code>HWND_BOTTOM</code>），主程式會蓋住它；需先「尋找視窗」並「同步位置」後使用</td></tr>
+    <tr><td>🎯 焦點轉移</td><td><code>FocusUEButton_Click()</code> → <code>_ueWindowManager.FocusUEWindow()</code></td><td>將鍵盤焦點轉到外部視窗</td></tr>
+</table>
+<p><strong>UEWindowManager 方法：</strong></p>
+<ul>
+    <li><code>SyncUEWindowPosition()</code>（private）：以 <code>GetWindowRect(_wpfWindowHandle)</code> 取得主視窗位置與大小，再以 <code>SetWindowPos(_ueWindowHandle, HWND_NOTOPMOST, left, top, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW)</code> 對齊外部視窗，<strong>不</strong>使用 <code>HWND_BOTTOM</code>，故視窗不會「消失」或看似最小化。</li>
+    <li><code>PutExternalWindowBehind()</code>（public）：以 <code>SetWindowPos(_ueWindowHandle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)</code> 將外部視窗送到底層，供需要「主程式蓋住外部視窗」時使用（例如 UE 從透明區透出）。</li>
+</ul>
+
+<div class="callout callout-info">
+    <strong>💡 全螢幕與 Kiosk 模式</strong>
+    <ul>
+        <li>隱藏後視窗會<strong>自動全螢幕</strong>（覆蓋工作列，與網頁全螢幕一致），<strong>無底部條</strong>。</li>
+        <li>右下角按鈕以 <strong>Popup 僅按鈕大小</strong>顯示，不擋住網頁，可正常點擊、打字、與網頁互動。</li>
+        <li>WebView 外層使用極低不透明度背景（#01），避免透明視窗導致輸入穿透，視覺仍為透明。</li>
+        <li>視窗保持最上層（Topmost），若被縮小會自動還原。</li>
+    </ul>
+</div>
+
+<h4>攝像頭</h4>
+<ul>
+    <li><strong>選擇攝像頭</strong>：從下拉選單選擇</li>
+    <li><strong>開啟預覽</strong>：點擊「▶️ 開啟預覽」</li>
+    <li><strong>關閉預覽</strong>：點擊「⏹️ 關閉預覽」（釋放給其他程式使用）</li>
+</ul>
+
+<h4>音訊</h4>
+<ul>
+    <li><strong>調整音量</strong>：拖動滑桿</li>
+    <li><strong>測試喇叭</strong>：點擊「🔊 測試」播放 440Hz 音效</li>
+</ul>
+
+<h3>5.4 設定修改</h3>
+
+<h4>指定網址與本機 HTML 開啟方式</h4>
+<p>程式支援三種方式決定要開啟的頁面：<strong>命令列參數</strong>、<strong>網址列輸入／貼上</strong>，以及無參數時的<strong>預設網址</strong>（<code>http://localhost:9000</code>）。本機 HTML 路徑會自動辨識並轉成 <code>file://</code> URL，貼上時若帶有前後雙引號也會自動移除。</p>
+
+<h5>命令列參數（啟動時）</h5>
+<p>執行 exe 時可傳入一個參數，指定要開啟的 URL 或本機 HTML 路徑：</p>
+<pre><code><span class="comment">// 本機 HTML（路徑可帶雙引號，程式會自動移除）</span>
+FoyerApp.exe <span class="string">"C:\Users\JORY\Downloads\my.html"</span>
+FoyerApp.exe C:\path\to\page.html
+
+<span class="comment">// 網路 URL</span>
+FoyerApp.exe https://example.com</code></pre>
+<p><strong>方法：</strong><code>GetStartUrlFromCommandLine()</code>（<code>MainWindow</code> 內 <code>private static string</code>）。</p>
+<ul>
+    <li>以 <code>Environment.GetCommandLineArgs()</code> 取得參數列，從索引 1 開始（索引 0 為 exe 路徑）。</li>
+    <li>對每個參數先以 <code>TrimSurroundingQuotes()</code> 移除前後雙引號，再判斷：若以 <code>http://</code> 或 <code>https://</code> 開頭則直接回傳；若副檔名為 <code>.html</code> 或 <code>.htm</code> 則以 <code>Path.GetFullPath()</code> 轉成絕對路徑，<code>File.Exists()</code> 確認存在後以 <code>new Uri(fullPath).AbsoluteUri</code> 轉成 <code>file://</code> URL 回傳。</li>
+    <li>若無符合的參數則回傳 <code>"http://localhost:9000"</code>。</li>
+</ul>
+
+<h5>網址列輸入或貼上（執行中）</h5>
+<p>在網址列貼上本機路徑（如 <code>C:\Users\JORY\Downloads\bg-frostedglass.html</code> 或帶雙引號）後按 Enter 或點擊前往，程式會：</p>
+<ul>
+    <li>先以 <code>TrimSurroundingQuotes()</code> 移除前後雙引號，並寫回網址列，避免出現 <code>http://"c/Users/...%22</code> 等錯誤。</li>
+    <li>若已是 <code>http://</code>、<code>https://</code> 或 <code>file://</code> 則直接導航。</li>
+    <li>否則以 <code>IsLocalFilePath()</code> 判斷是否為本機檔案路徑（副檔名 .html/.htm、路徑含 <code>\</code>、或形如 <code>C:\...</code> 的磁碟路徑）；若檔案存在則轉成 <code>file://</code> URL 並導航。</li>
+    <li>其餘情況視為一般網址，前面加上 <code>http://</code> 後導航。</li>
+</ul>
+<p><strong>方法：</strong><code>NavigateToUrl()</code>（由 <code>NavigateButton_Click</code> 與 <code>UrlTextBox_KeyDown</code>（Enter）呼叫）、<code>TrimSurroundingQuotes()</code>、<code>IsLocalFilePath()</code>。</p>
+
+<table>
+    <tr><th style="width:35%">方法</th><th>說明</th></tr>
+    <tr><td><code>private static string GetStartUrlFromCommandLine()</code></td><td>從命令列參數取得啟動 URL；支援 http(s) URL 與本機 .html/.htm 路徑，參數會先經 <code>TrimSurroundingQuotes</code> 處理。呼叫時機：<code>InitializeAsync()</code> 第 7 步（WebView2 首次導航前）。</td></tr>
+    <tr><td><code>private static string TrimSurroundingQuotes(string value)</code></td><td>移除字串前後成對的雙引號（可多層），供命令列參數與網址列貼上使用，避免 <code>Path.GetFullPath</code> 或 URL 解析失敗。</td></tr>
+    <tr><td><code>private static bool IsLocalFilePath(string input, out string? fileUrl)</code></td><td>判斷輸入是否為本機檔案路徑（.html/.htm、含 <code>\</code>、或 <code>磁碟:</code>）；會先 <code>TrimSurroundingQuotes</code>。若為路徑且 <code>File.Exists(fullPath)</code> 則 <code>fileUrl</code> 為對應的 <code>file://</code> URL，回傳 <code>true</code>。</td></tr>
+    <tr><td><code>private void NavigateToUrl()</code></td><td>讀取網址列、<code>TrimSurroundingQuotes</code> 後依序判斷：完整 URL 直接導航；本機路徑經 <code>IsLocalFilePath</code> 轉成 <code>file://</code> 後導航；否則加 <code>http://</code> 再導航。最後呼叫 <code>WebView.CoreWebView2?.Navigate(url)</code>。</td></tr>
+</table>
+
+<h5>預設網址</h5>
+<p>若未傳命令列參數，程式會自 exe 同目錄的 <code>appsettings.json</code> 讀取 <code>AppSettings.DefaultUrl</code>；若為 http(s) 則直接使用，若為本機 <code>.html</code>/<code>.htm</code> 路徑則轉成 <code>file://</code> 後載入。未設定或解析失敗時預設為 <code>http://localhost:9000</code>。詳見 §7.8。</p>
+
+<h4>appsettings.json 結構（技術參考）</h4>
+<p>設定檔位於 exe 同目錄，採用 JSON 格式。建置時專案根目錄的 <code>appsettings.json</code> 會依 <code>.csproj</code> 的 <code>CopyToOutputDirectory="PreserveNewest"</code> 複製到輸出目錄。</p>
+<table>
+    <tr><th style="width:28%">區段</th><th style="width:22%">欄位</th><th>型別／說明</th></tr>
+    <tr style="background:#e3f2fd"><td colspan="3"><strong>AppSettings</strong></td></tr>
+    <tr><td rowspan="4">AppSettings</td><td><code>DefaultUrl</code></td><td>string。無命令列參數時的起始 URL；可為 <code>http(s)://...</code> 或本機路徑如 <code>C:\\Users\\...\\page.html</code>（JSON 中反斜線須寫成 <code>\\</code>）</td></tr>
+    <tr><td><code>AutoUpdateUrl</code></td><td>string。自動更新檢查用 XML URL（可選）</td></tr>
+    <tr><td><code>EnableAutoUpdate</code></td><td>bool。是否啟用自動更新</td></tr>
+    <tr><td><code>DeviceRetryDelaySeconds</code></td><td>number。裝置重試延遲（秒），例如 2.5</td></tr>
+    <tr style="background:#e8f5e9"><td colspan="3"><strong>Camera</strong></td></tr>
+    <tr><td rowspan="4">Camera</td><td><code>DefaultWidth</code> / <code>DefaultHeight</code></td><td>number。攝像頭預設解析度（如 1280×720）</td></tr>
+    <tr><td><code>DefaultFps</code></td><td>number。預設幀率（如 30）</td></tr>
+    <tr><td><code>TargetFrameTime</code></td><td>number。目標幀時間（ms），用於擷取節奏（如 33）</td></tr>
+    <tr><td>—</td><td>由 <code>CameraControllerOpenCV</code> 或主程式讀取（若實作時有引用）</td></tr>
+    <tr style="background:#fff3e0"><td colspan="3"><strong>Audio</strong></td></tr>
+    <tr><td rowspan="3">Audio</td><td><code>TestToneFrequency</code></td><td>number。喇叭測試音頻率（Hz），如 440</td></tr>
+    <tr><td><code>TestToneDuration</code></td><td>number。測試音持續時間（秒），如 1</td></tr>
+    <tr><td><code>VolumeChangeDelayMs</code></td><td>number。音量變更防抖延遲（毫秒），如 300</td></tr>
+    <tr style="background:#fce4ec"><td colspan="3"><strong>LaunchApp</strong></td></tr>
+    <tr><td rowspan="3">LaunchApp</td><td><code>Enabled</code></td><td>bool。是否在啟動時自動啟動外部 exe</td></tr>
+    <tr><td><code>ExePath</code></td><td>string。外部執行檔絕對路徑（<code>\\</code> 跳脫）</td></tr>
+    <tr><td><code>Arguments</code></td><td>string。可選命令列參數</td></tr>
+</table>
+<pre><code><span class="comment">// 範例（單行壓縮格式）</span>
+{"AppSettings":{"DefaultUrl":"C:\\Users\\JORY\\Downloads\\bg-transparent.html","AutoUpdateUrl":"...","EnableAutoUpdate":false,"DeviceRetryDelaySeconds":2.5},"Camera":{"DefaultWidth":1280,"DefaultHeight":720,"DefaultFps":30,"TargetFrameTime":33},"Audio":{"TestToneFrequency":440,"TestToneDuration":1,"VolumeChangeDelayMs":300},"LaunchApp":{"Enabled":true,"ExePath":"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","Arguments":""}}</code></pre>
+
+<h4>自動啟動與關閉外部應用程式（LaunchApp）</h4>
+
+<p>程式啟動時可自動開啟一個指定的外部 exe，省去手動開啟的步驟；關閉主程式時也會<strong>自動結束</strong>該外部應用程式，實現完整的生命週期管理。</p>
+
+<h5>設定方式</h5>
+<p>在 <code>appsettings.json</code>（位於 exe 同目錄）中設定 <code>LaunchApp</code> 區段：</p>
+<pre><code>{
+  <span class="string">"LaunchApp"</span>: {
+    <span class="string">"Enabled"</span>: <span class="keyword">true</span>,
+    <span class="string">"ExePath"</span>: <span class="string">"C:\\path\\to\\your\\app.exe"</span>,
+    <span class="string">"Arguments"</span>: <span class="string">""</span>
+  }
+}</code></pre>
+
+<table>
+    <tr><th style="width:25%">欄位</th><th style="width:15%">型別</th><th style="width:15%">預設值</th><th>說明</th></tr>
+    <tr><td><code>Enabled</code></td><td>bool</td><td><code>false</code></td><td>是否啟用自動啟動功能。設為 <code>false</code> 則完全跳過此功能</td></tr>
+    <tr><td><code>ExePath</code></td><td>string</td><td><code>""</code></td><td>外部執行檔的<strong>絕對路徑</strong>，例如 <code>C:\Program Files\MyApp\app.exe</code>。路徑中的反斜線需使用雙反斜線（<code>\\</code>）跳脫</td></tr>
+    <tr><td><code>Arguments</code></td><td>string</td><td><code>""</code></td><td>可選的命令列參數，留空則不帶參數</td></tr>
+</table>
+
+<p><strong>範例：</strong></p>
+<pre><code><span class="comment">// 啟動小算盤（測試用）</span>
+<span class="string">"ExePath"</span>: <span class="string">"C:\\Windows\\System32\\calc.exe"</span>
+
+<span class="comment">// 啟動 UE 專案（正式用）</span>
+<span class="string">"ExePath"</span>: <span class="string">"C:\\path\\to\\UEProject\\MyGame.exe"</span>
+
+<span class="comment">// 帶參數啟動</span>
+<span class="string">"ExePath"</span>: <span class="string">"C:\\MyApp\\server.exe"</span>,
+<span class="string">"Arguments"</span>: <span class="string">"--port 8080 --verbose"</span></code></pre>
+
+<h5>相關欄位與方法</h5>
+
+<table>
+    <tr><th style="width:15%">類型</th><th style="width:40%">名稱</th><th>說明</th></tr>
+    <tr style="background:#e3f2fd"><td colspan="3"><strong>欄位（MainWindow 類別）</strong></td></tr>
+    <tr>
+        <td>欄位</td>
+        <td><code>private string? _launchedExternalProcessName</code></td>
+        <td>儲存「要一併關閉」的外部程式名稱（不含副檔名，例如 <code>"calc"</code>）。只要 <code>LaunchApp</code> 有效（Enabled 且 ExePath 存在），在 <code>LaunchExternalApp()</code> 內會<strong>先</strong>設定此欄位，再決定是否執行 <code>Process.Start()</code>；因此不論指定 exe 是由本程式啟動或原本就在執行，關閉主程式時都會透過 <code>Process.GetProcessesByName()</code> 以此名稱搜尋並結束所有同名程序（<strong>同步關閉</strong>）。<br><strong>設計原因：</strong><code>UseShellExecute = true</code> 時 <code>Process.Start()</code> 可能回傳 <code>null</code>，故不依賴 Process 物件，改用程式名稱比對。</td>
+    </tr>
+    <tr style="background:#e3f2fd"><td colspan="3"><strong>方法（MainWindow 類別）</strong></td></tr>
+    <tr>
+        <td>方法</td>
+        <td><code>private void LaunchExternalApp()</code></td>
+        <td>
+            讀取 <code>appsettings.json</code> 的 <code>LaunchApp</code> 設定，<strong>先將程式名稱存入 <code>_launchedExternalProcessName</code></strong>（關閉時同步結束），再檢查是否已在執行；若未在執行則以 <code>Process.Start()</code> 啟動。啟動後以 <code>Dispatcher.InvokeAsync</code> 在約 <strong>1 秒</strong>與 <strong>3 秒</strong>後各執行一次 <code>Activate()</code> + <code>Topmost</code> 切換，將主視窗帶回最前。<br>
+            <strong>呼叫位置：</strong><code>InitializeAsync()</code> 第 6 步（JavaScript Bridge 之後、WebView2 導航之前）
+        </td>
+    </tr>
+    <tr>
+        <td>方法</td>
+        <td><code>private void KillExternalApp()</code></td>
+        <td>
+            以 <code>_launchedExternalProcessName</code> 透過 <code>Process.GetProcessesByName()</code> 搜尋系統中所有同名程序，逐一以 <code>Process.Kill(true)</code> 強制結束（含子程序），並 <code>WaitForExit(5000)</code> 確認結束。<br>
+            <strong>呼叫位置：</strong><code>OnClosed()</code> 與 <code>CloseButton_Click()</code>（確保無論以何種方式關閉都會結束外部程式）
+        </td>
+    </tr>
+</table>
+
+<h5>啟動流程（<code>LaunchExternalApp()</code>）</h5>
+<p>方法內部依序執行以下步驟，任一步驟失敗即中止並輸出對應的 Console 訊息：</p>
+<ol>
+    <li><strong>讀取設定檔：</strong>以 <code>Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json")</code> 定位設定檔，使用 <code>System.Text.Json.JsonDocument</code> 解析</li>
+    <li><strong>檢查 Enabled：</strong>若 <code>LaunchApp.Enabled</code> 為 <code>false</code> 或未設定 → 跳過，輸出 <code>ℹ️ LaunchApp.Enabled = false</code></li>
+    <li><strong>驗證路徑：</strong>以 <code>File.Exists(exePath)</code> 確認 exe 存在 → 若不存在輸出 <code>❌ 指定的執行檔不存在: {path}</code></li>
+    <li><strong>記錄程式名稱（同步關閉用）：</strong>以 <code>Path.GetFileNameWithoutExtension(exePath)</code> 取得程式名稱，<strong>立即存入 <code>_launchedExternalProcessName</code></strong>，確保關閉主程式時不論是否由本程式啟動都會結束該 exe</li>
+    <li><strong>重複啟動檢查：</strong>以 <code>Process.GetProcessesByName(processName)</code> 檢查是否已有同名程序在執行中 → 若有則跳過啟動，輸出 <code>ℹ️ {name} 已在執行中 (PID: {pid})，跳過啟動；關閉主程式時將一併結束</code>，並結束方法</li>
+    <li><strong>啟動程式：</strong>建立 <code>ProcessStartInfo</code>（<code>FileName</code>、<code>Arguments</code>、<code>UseShellExecute = true</code>、<code>WorkingDirectory</code>），呼叫 <code>Process.Start(startInfo)</code></li>
+    <li><strong>主視窗帶回最前：</strong>以 <code>Dispatcher.InvokeAsync</code> 非同步排程，在約 <strong>1 秒</strong>與 <strong>3 秒</strong>後各執行一次 <code>Activate()</code> 與 <code>Topmost = true</code> 再設回 <code>false</code>，將主視窗帶回最上層（詳見 §7.8）</li>
+</ol>
+
+<h5>關閉流程（<code>KillExternalApp()</code>）</h5>
+<p>當使用者關閉主程式時，<code>KillExternalApp()</code> 會在兩個關閉路徑中被呼叫：</p>
+<table>
+    <tr><th style="width:35%">關閉方式</th><th style="width:30%">呼叫位置</th><th>說明</th></tr>
+    <tr><td>點擊標題列 ✕ 關閉按鈕</td><td><code>CloseButton_Click()</code></td><td>在 <code>Environment.Exit(0)</code> 之前呼叫 <code>KillExternalApp()</code></td></tr>
+    <tr><td>系統關閉（Alt+F4、工作列右鍵關閉等）</td><td><code>OnClosed()</code></td><td>在 <code>base.OnClosed()</code> 之前呼叫 <code>KillExternalApp()</code></td></tr>
+</table>
+<p>方法內部邏輯：</p>
+<ol>
+    <li>檢查 <code>_launchedExternalProcessName</code> 是否為 <code>null</code> 或空字串 → 若是則無需處理（代表未曾啟動外部程式）</li>
+    <li>透過 <code>Process.GetProcessesByName(_launchedExternalProcessName)</code> 搜尋系統中所有同名程序</li>
+    <li>遍歷找到的程序，對每個未結束的程序呼叫 <code>Process.Kill()</code> 強制結束</li>
+    <li>每個 <code>Kill()</code> 以獨立的 <code>try-catch</code> 包裹，避免單一程序結束失敗影響其餘程序的處理</li>
+    <li>外層再以 <code>try-catch</code> 包裹，確保即使搜尋程序時發生例外也不會導致主程式關閉失敗</li>
+</ol>
+
+<h5>視窗層級</h5>
+<table>
+    <tr><th>視窗</th><th>層級</th><th>說明</th></tr>
+    <tr><td><strong>FoyerApp</strong>（WPF 主程式）</td><td>上層</td><td>啟動外部 exe 後約 0.6 秒會自動執行 <code>Activate()</code> 與 <code>Topmost</code> 技巧，將主視窗帶回最前，故指定 exe 會維持在下層，不會蓋住主程式</td></tr>
+    <tr><td><strong>被啟動的外部 exe</strong></td><td>下層</td><td>啟動後主程式會在約 1 秒與 3 秒時將自己帶回最前，外部 exe 顯示在主程式後方；若為 UE，可搭配「視窗層級」與 <code>UEWindowManager</code> 調整 Z-order</td></tr>
+</table>
+
+<h5>開發與正式環境</h5>
+<p>開發版與正式版各有獨立的 <code>appsettings.json</code>，互不影響：</p>
+<table>
+    <tr><th style="width:50%">環境</th><th>設定檔位置</th></tr>
+    <tr><td>開發環境（<code>dotnet run</code>）</td><td><code>WebView control design\appsettings.json</code><br>（建置時由 <code>.csproj</code> 的 <code>CopyToOutputDirectory</code> 複製到 <code>bin\</code>）</td></tr>
+    <tr><td>正式部署（直接執行 exe）</td><td><code>Foyer-Release\appsettings.json</code><br>（與 <code>FoyerApp.exe</code> 同一目錄）</td></tr>
+</table>
+
+<h5>Console 輸出訊息一覽</h5>
+<table>
+    <tr><th style="width:10%">圖示</th><th style="width:35%">訊息</th><th>觸發條件</th></tr>
+    <tr><td>⚠️</td><td>未找到 appsettings.json</td><td>exe 同目錄下無設定檔</td></tr>
+    <tr><td>⚠️</td><td>未找到 LaunchApp 設定</td><td>設定檔存在但缺少 <code>LaunchApp</code> 區段</td></tr>
+    <tr><td>ℹ️</td><td>LaunchApp.Enabled = false</td><td><code>Enabled</code> 為 <code>false</code></td></tr>
+    <tr><td>⚠️</td><td>LaunchApp.ExePath 為空</td><td><code>ExePath</code> 為空字串</td></tr>
+    <tr><td>❌</td><td>指定的執行檔不存在: {path}</td><td>路徑指向不存在的檔案</td></tr>
+    <tr><td>ℹ️</td><td>{name} 已在執行中 (PID: {pid})，跳過啟動；關閉主程式時將一併結束</td><td>同名程序已在系統中執行，不重複啟動；關閉主程式時仍會結束該 exe（同步關閉）</td></tr>
+    <tr><td>✅</td><td>已啟動外部應用程式: {path} (程序名稱: {name})</td><td>成功啟動</td></tr>
+    <tr><td>❌</td><td>啟動外部應用程式失敗: {error}</td><td><code>Process.Start()</code> 拋出例外</td></tr>
+    <tr><td>ℹ️</td><td>外部應用程式 {name} 已不在執行中</td><td>關閉時外部程式已自行結束</td></tr>
+    <tr><td>✅</td><td>已關閉外部應用程式: {name} (PID: {pid})</td><td>主程式關閉時成功結束外部程式</td></tr>
+    <tr><td>⚠️</td><td>關閉 PID {pid} 失敗: {error}</td><td>單一程序 <code>Process.Kill()</code> 拋出例外</td></tr>
+    <tr><td>⚠️</td><td>關閉外部應用程式失敗: {error}</td><td>搜尋程序時發生例外</td></tr>
+</table>
+
+<hr>
+
+<!-- ==================== Section 6 ==================== -->
+<h2 id="section6">6. 開發指南</h2>
+
+<h3>6.1 開發環境設定</h3>
+<ol>
+    <li>安裝 Visual Studio 2022 或 Rider</li>
+    <li>安裝 .NET 8 SDK</li>
+    <li>開啟 <code>WebView control design.sln</code></li>
+</ol>
+
+<h3>6.2 NuGet 套件</h3>
+<table>
+    <tr><th>套件</th><th>版本</th><th>用途</th></tr>
+    <tr><td>Microsoft.Web.WebView2</td><td>1.0.2592.51</td><td>WebView2 控制項（WPF）</td></tr>
+    <tr><td>NAudio</td><td>2.2.1</td><td>音訊處理（WASAPI、音量、靜音、測試音）</td></tr>
+    <tr><td>OpenCvSharp4</td><td>4.11.0.20250507</td><td>OpenCV .NET 綁定（攝像頭擷取）</td></tr>
+    <tr><td>OpenCvSharp4.runtime.win</td><td>4.11.0.20250507</td><td>Windows 原生 OpenCV 執行檔（必要相依）</td></tr>
+    <tr><td>System.Management</td><td>8.0.0</td><td>WMI 查詢（攝像頭裝置名稱、系統資訊）</td></tr>
+</table>
+<p>專案檔（<code>FoyerApp.csproj</code>）設定 <code>&lt;ApplicationIcon&gt;app.ico&lt;/ApplicationIcon&gt;</code> 與 <code>&lt;Resource Include="app.ico" /&gt;</code>，建置後 exe 與主視窗皆使用該圖示。原始圖檔位於 <code>Docs/assets/</code>（<code>icon.png</code>、<code>wordmark.png</code>）。</p>
+
+<h3>6.3 建置與發佈</h3>
+<pre><code><span class="comment"># 開發建置</span>
+dotnet build FoyerApp.csproj
+
+<span class="comment"># 執行測試</span>
+dotnet run --project FoyerApp.csproj
+
+<span class="comment"># 發佈單一執行檔</span>
+dotnet publish FoyerApp.csproj `
+    -c Release `
+    -r win-x64 `
+    --self-contained true `
+    -p:PublishSingleFile=true `
+    -p:IncludeNativeLibrariesForSelfExtract=true `
+    -o "C:\path\to\Foyer-Release"</code></pre>
+
+<hr>
+
+<!-- ==================== Section 7 ==================== -->
+<h2 id="section7">7. 問題分析與解決方案</h2>
+
+<p>本節記錄開發過程中遇到的問題，每個問題均依下列結構撰寫，方便閱讀者了解<strong>發生了什麼</strong>、<strong>為什麼會這樣</strong>、<strong>如何解決</strong>以及<strong>如何避免</strong>：</p>
+<ul>
+    <li><strong>問題現象</strong>：使用者或系統觀察到的異常行為。</li>
+    <li><strong>為什麼會這樣（根因）</strong>：技術原因與觸發條件。</li>
+    <li><strong>解決方法</strong>：實際採用的修正方式與程式/設定變更。</li>
+    <li><strong>如何避免／注意事項</strong>：後續開發或部署時可注意的要點。</li>
+</ul>
+
+<h3>7.1 攝像頭預覽黑屏問題</h3>
+
+<div class="callout callout-warning">
+    <strong>⚠️ 這是本專案最重要的技術問題</strong>
+</div>
+
+<h4>問題現象</h4>
+<ul>
+    <li>使用 WebView2 + getUserMedia 時，攝像頭預覽顯示黑色</li>
+    <li>Console 顯示 <code>NotAllowedError</code> 或 <code>NotFoundError</code></li>
+</ul>
+
+<h4>根因分析</h4>
+<p><code>NavigateToString()</code> 建立的頁面沒有真正的 Origin，被視為 <code>about:blank</code>，不符合 <strong>Secure Context</strong> 要求，因此 WebRTC API 被阻止。</p>
+
+<h4>解決方案演進</h4>
+<table>
+    <tr><th>方案</th><th>方式</th><th>結果</th></tr>
+    <tr>
+        <td>方案 1</td>
+        <td>NavigateToString(html)</td>
+        <td>❌ 無法存取攝像頭</td>
+    </tr>
+    <tr>
+        <td>方案 2</td>
+        <td>寫入 temp 檔案 + Navigate(file://)</td>
+        <td>⚠️ 可行但仍有相容性問題</td>
+    </tr>
+    <tr>
+        <td>方案 3 (最終)</td>
+        <td><strong>使用 OpenCV 直接存取硬體</strong></td>
+        <td>✅ 完全解決，不受瀏覽器限制</td>
+    </tr>
+</table>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>在 WebView2 內需要攝像頭/麥克風時，若遇 Secure Context 限制，可考慮改由宿主程式（C#）直接存取硬體，再將串流或資料提供給網頁。</li>
+</ul>
+
+<h3>7.2 WebView2 Airspace 問題</h3>
+
+<h4>問題</h4>
+<p>WebView2 是原生 HWND，WPF 元素無法覆蓋在其上方。</p>
+
+<h4>解決方案</h4>
+<p>將需要覆蓋的元素放在獨立的 Grid Row，避免與 WebView2 重疊。</p>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>WPF 與 Win32 HWND 混用時，勿假設 WPF 元素可繪製在 WebView2 上方；需覆蓋時用獨立 Row/層或 Popup 並控制放置範圍。</li>
+</ul>
+
+<h3>7.3 攝像頭被佔用問題</h3>
+
+<h4>問題</h4>
+<p>當 WebView2 預覽已開啟攝像頭時，OpenCV 無法再次開啟。</p>
+
+<h4>解決方案</h4>
+<p>改用純 OpenCV 方案，移除 WebView2 攝像頭預覽，避免衝突。</p>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>同一攝像頭勿由多個 API（如 WebRTC 與 OpenCV）同時開啟；若需預覽，由單一模組負責開啟與釋放。</li>
+</ul>
+
+<h3 id="s7-4">7.4 全螢幕時無法與網頁互動（點擊、打字無反應）</h3>
+
+<h4>問題現象</h4>
+<ul>
+    <li>隱藏控制面板進入全螢幕後，點擊網頁（連結、按鈕、搜尋框）沒有反應</li>
+    <li>在網頁輸入框無法打字，鍵盤輸入無效</li>
+    <li>行為與正常瀏覽器不一致，使用者無法操作網頁內容</li>
+</ul>
+
+<h4>根因分析</h4>
+<p>有兩個獨立原因：</p>
+
+<ol>
+    <li><strong>Popup 全寬擋住輸入</strong><br>
+        右下角浮動按鈕使用 Popup 時，程式將 <code>FloatingButtonPopup.Width = ActualWidth</code> 設為與視窗同寬，以便按鈕對齊右下角。但 WPF 的 Popup 會產生一個<strong>獨立視窗</strong>，該視窗覆蓋整個螢幕時，會攔截所有滑鼠與鍵盤事件，即使 Popup 內容只有一個小按鈕、其餘為透明，<strong>透明區域仍會參與點擊測試</strong>，導致底下的 WebView2 收不到任何輸入。
+    </li>
+    <li><strong>透明視窗導致輸入穿透</strong><br>
+        視窗使用 <code>AllowsTransparency="True"</code> 且 WebView2 外層 Border 為 <code>Background="Transparent"</code>。在 WPF 中，<strong>完全透明的區域可能不參與 Hit-Testing（點擊測試）</strong>，系統會將點擊與鍵盤事件視為「穿透」到後方，因此 WebView2 無法收到輸入。
+    </li>
+</ol>
+
+<h4>解決方案</h4>
+
+<table>
+    <tr><th>原因</th><th>作法</th><th>結果</th></tr>
+    <tr>
+        <td>Popup 全寬擋住輸入</td>
+        <td>改為 <code>Placement="Custom"</code>，使用 <code>CustomPopupPlacementCallback</code> 僅將 Popup 定位在右下角，<strong>不設定 Popup 寬度</strong>，讓 Popup 只佔按鈕本身大小（約 56×52 px）</td>
+        <td>✅ 僅按鈕區域覆蓋，其餘畫面由 WebView2 接收點擊與鍵盤</td>
+    </tr>
+    <tr>
+        <td>透明導致輸入穿透</td>
+        <td>WebView2 外層 Border 改為 <code>Background="#01000000"</code>（極低不透明度黑色，約 1/255），視覺上仍為透明，但該區域<strong>會參與 Hit-Testing</strong>，可正常將事件傳給 WebView2</td>
+        <td>✅ 網頁可正常點擊、選取、輸入文字</td>
+    </tr>
+</table>
+
+<h4>關鍵程式碼</h4>
+<pre><code><span class="comment">// Popup 僅按鈕大小，不擋住 WebView（MainWindow.xaml.cs）</span>
+FloatingButtonPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =&gt;
+{
+    var margin = 20;
+    var x = targetSize.Width - popupSize.Width - margin;
+    var y = targetSize.Height - popupSize.Height - margin;
+    return new[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.None) };
+};
+FloatingButtonPopup.IsOpen = true;
+
+<span class="comment">// WebView 外層 Border：極低不透明度以接收輸入（MainWindow.xaml）</span>
+&lt;Border Grid.Row="4" Background="#01000000"&gt;
+    &lt;wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="Transparent"/&gt;
+&lt;/Border&gt;</code></pre>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>使用 Popup 覆蓋在 WebView 上時，務必讓 Popup 僅覆蓋必要區域（如按鈕大小），勿設為全寬/全高。</li>
+    <li>透明視窗下，任何需要接收點擊/鍵盤的區域都要有非完全透明的背景（可用極低不透明度如 <code>#01000000</code>）。</li>
+</ul>
+
+<h3 id="s7-5">7.5 點選「重新整理裝置」後程式閃退</h3>
+
+<h4>問題現象</h4>
+<ul>
+    <li>使用者點選書籤列上的「🔄 重新整理裝置」後，程式在數秒內<strong>自動關閉（閃退）</strong>。</li>
+    <li>可能發生在顯示「裝置已重新整理」提示後約 2～3 秒，或是在載入麥克風/喇叭/攝像頭列表的過程中。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<p>主要有三類原因：</p>
+<ol>
+    <li><strong>計時器在視窗關閉後仍觸發</strong><br>
+        顯示「裝置已重新整理」後，使用 <code>DispatcherTimer</code> 在 2.5 秒後隱藏提示。若使用者在此期間關閉視窗，或計時器觸發時 Dispatcher 已在關閉中，回調內存取 <code>RefreshStatusText</code> 等 UI 控制項會對已釋放或正在卸載的物件操作，導致未處理例外而閃退。
+    </li>
+    <li><strong>非 UI 執行緒或關閉過程中更新 UI</strong><br>
+        「重新整理裝置」會依序呼叫 <code>LoadMicrophonesAsync</code>、<code>LoadSpeakersAsync</code>、<code>LoadCamerasAsync</code>、<code>AutoEnableFirstCameraAsync</code>，並透過 <code>Dispatcher.InvokeAsync</code> 更新 ComboBox、Slider、TextBlock 等。若這些回調執行時視窗已關閉（<code>IsLoaded == false</code>）或 Dispatcher 已開始關閉（<code>Dispatcher.HasShutdownStarted</code>），對控制項的寫入會拋出例外；若未在回調內捕捉，會變成未處理例外而閃退。
+    </li>
+    <li><strong>async void 內例外未完全捕捉</strong><br>
+        <code>RefreshDevicesButton_Click</code> 為 <code>async void</code>，若在某次 <code>await</code> 之後的延續（continuation）中發生例外，或 Dispatcher 回調內拋出例外，不一定會被外層 try-catch 捕獲，容易造成程式終止。
+    </li>
+</ol>
+
+<h4>解決方法</h4>
+<table>
+    <tr><th>項目</th><th>作法</th></tr>
+    <tr>
+        <td>重新整理狀態計時器</td>
+        <td>將 <code>DispatcherTimer</code> 存成欄位 <code>_refreshStatusTimer</code>，在 <code>OnClosed</code> 中呼叫 <code>Stop()</code> 並設為 <code>null</code>，避免視窗關閉後計時器仍觸發。計時器 Tick 回調內先檢查 <code>Dispatcher.HasShutdownStarted</code>、<code>IsLoaded</code>、<code>RefreshStatusText != null</code> 再設定 <code>Visibility</code>。</td>
+    </tr>
+    <tr>
+        <td>載入裝置的 UI 更新</td>
+        <td>在 <code>LoadMicrophonesAsync</code>、<code>LoadSpeakersAsync</code>、<code>LoadCamerasAsync</code> 的每個 <code>Dispatcher.InvokeAsync</code> 回調內：先檢查 <code>IsLoaded</code> 與對應控制項是否為 null，再更新；整個回調以 try-catch 包住，失敗時僅寫 Console，不讓例外往外拋。</td>
+    </tr>
+    <tr>
+        <td>AutoEnableFirstCameraAsync</td>
+        <td>將 <code>Dispatcher.Invoke</code> 改為 <code>Dispatcher.InvokeAsync</code>，回調內檢查 <code>IsLoaded</code> 與 <code>CameraStatusText != null</code>，並以 try-catch 包住，避免在視窗關閉或控制項已釋放時寫入 UI。</td>
+    </tr>
+    <tr>
+        <td>RefreshDevicesButton_Click</td>
+        <td>每個 <code>await</code> 後檢查 <code>IsLoaded</code>，若視窗已關閉則不再繼續。在 catch 中呼叫 <code>ShowRefreshStatus("重新整理失敗")</code> 前先檢查 <code>IsLoaded</code> 與 <code>!Dispatcher.HasShutdownStarted</code>，並以 try-catch 包住，避免在關閉過程中再碰 UI。</td>
+    </tr>
+</table>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>凡使用 <code>DispatcherTimer</code> 做延遲 UI 更新，應在視窗關閉時停止計時器（<code>OnClosed</code> 或 <code>Unloaded</code>），且 Tick 回調內要檢查 <code>Dispatcher.HasShutdownStarted</code>、<code>IsLoaded</code> 再存取 UI。</li>
+    <li>所有透過 <code>Dispatcher.InvokeAsync</code> / <code>Invoke</code> 更新 UI 的回調，建議先檢查視窗仍存在（<code>IsLoaded</code>）及控制項不為 null，並用 try-catch 包住，避免關閉過程中觸發未處理例外。</li>
+    <li><code>async void</code> 事件處理函式內，盡量在每個 await 後檢查業務條件（如視窗仍開啟），並在 catch 中對「顯示錯誤訊息」等 UI 操作再做一層防護，避免關閉流程中再次拋出例外。</li>
+</ul>
+
+<h3 id="s7-6">7.6 UE 已啟動但未找到視窗</h3>
+
+<h4>問題現象</h4>
+<ul>
+    <li>點選「啟動 UE」後，程式顯示 <strong>「⚠️ UE 已啟動但未找到視窗」</strong>。</li>
+    <li>UE 程式已啟動、視窗也出現在畫面上，但控制台無法找到該視窗，導致無法啟用透明疊加模式。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<p>主要有兩類原因：</p>
+<ol>
+    <li><strong>視窗標題與程式內比對字串不一致</strong><br>
+        <code>UEWindowManager.FindUEWindow()</code> 使用 Win32 <code>FindWindow(null, 標題)</code> 做<strong>精確標題比對</strong>。若 UE 視窗的標題列與程式內預設字串（如 <code>UEProject_5_6 (64-bit Development PCD3D_SM6)</code>）有任一字元不同（例如專案名稱不同、建置類型為 Shipping、或 UE 版本不同導致標題格式變動），就找不到視窗。
+    </li>
+    <li><strong>UE 視窗尚未建立就開始搜尋</strong><br>
+        點選「啟動 UE」後，程式會輪詢等待視窗出現。若機器較慢或 UE 啟動時間較長，在視窗尚未顯示、或標題尚未更新前就結束輪詢，也會顯示「未找到視窗」。
+    </li>
+</ol>
+<p>此問題屬於 <strong>WPF 程式與 Unreal Engine 桌面視窗的互動</strong>，與 WebView2 內網頁內容無關。</p>
+
+<h4>解決方法</h4>
+<table>
+    <tr><th>項目</th><th>作法</th></tr>
+    <tr>
+        <td>部分標題比對（列舉視窗）</td>
+        <td>精確比對失敗時，改為使用 <code>EnumWindows</code> 列舉所有頂層視窗，以 <code>GetWindowText</code> 取得標題，再檢查是否<strong>包含</strong>關鍵字「UEProject」或「Unreal Engine」。僅比對 <code>IsWindowVisible</code> 為可見的視窗，避免誤抓隱藏視窗。找到後顯示「✅ 找到 UE 視窗（部分比對）: [實際標題]」。</td>
+    </tr>
+    <tr>
+        <td>延長等待與初始延遲</td>
+        <td>啟動 UE 後先 <code>Thread.Sleep(2000)</code> 約 2 秒，再開始輪詢；輪詢改為每 500ms 檢查一次、最多約 20 秒（40 次）。讓較慢機台有足夠時間建立並顯示視窗。</td>
+    </tr>
+    <tr>
+        <td>提示訊息</td>
+        <td>未找到視窗時改為提示「可稍後在『Debug 工具』中手動『尋找 UE 視窗』」；精確比對失敗時提示可確認視窗標題是否含「UEProject」或「Unreal Engine」。</td>
+    </tr>
+</table>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>若自訂專案名稱或建置類型，請確認 UE 視窗標題列中<strong>至少包含</strong>「UEProject」或「Unreal Engine」，否則部分比對仍無法找到；必要時可於 <code>UEWindowManager</code> 的 <code>keywords</code> 陣列中新增關鍵字。</li>
+    <li>若仍偶爾出現「未找到視窗」，可等 UE 完全開啟後，到控制台「Debug 工具」中點選「尋找 UE 視窗」手動再試一次。</li>
+    <li>此警告不影響網頁（WebView2）或麥克風／喇叭／攝像頭功能，僅影響「啟用透明模式」等需綁定 UE 視窗的功能。</li>
+</ul>
+
+<h3 id="s7-7">7.7 啟用透明模式後網頁無法點選</h3>
+
+<h4>問題現象</h4>
+<ul>
+    <li>點選「啟用透明模式」後，<strong>網頁無法點選或操控</strong>，F12 也無反應。</li>
+    <li>UE Avatar 仍無法出現在網頁上，反而導致整個頁面失去互動能力。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<ol>
+    <li><strong>透明區域設為整個視窗</strong><br>
+        <code>SetTransparentRegion</code> 使用 <code>new Rect(0, 0, ActualWidth, ActualHeight)</code>，整顆 WPF 視窗都被當成「透明區域」。
+    </li>
+    <li><strong>全視窗滑鼠穿透</strong><br>
+        註冊 <code>UETransparentMode_MouseMove</code> 後，<code>UpdateMousePassthrough(mousePos)</code> 判斷滑鼠是否在透明區域內；因透明區域即整顆視窗，滑鼠幾乎永遠在內，故 WPF 視窗被設成 <code>WS_EX_TRANSPARENT</code>（滑鼠穿透），<strong>所有點擊與鍵盤都穿過 WPF 到後方 UE 視窗</strong>，網頁與 F12 皆無法接收輸入。
+    </li>
+    <li><strong>強制置頂與定時器</strong><br>
+        <code>EnsureWindowOrder()</code> 將 WPF 設為 Topmost、UE 設為 Bottom，並以定時器持續維持 Z-order，進一步鎖定視窗層級。
+    </li>
+</ol>
+
+<h4>解決方法</h4>
+<p>改為<strong>僅對齊 UE 視窗、不強制置頂、不啟用滑鼠穿透</strong>，以保持網頁可點選：</p>
+<table>
+    <tr><th>項目</th><th>作法</th></tr>
+    <tr>
+        <td>UEWindowManager.Enable()</td>
+        <td>不再呼叫 <code>EnsureWindowOrder()</code>，不啟動同步／監視計時器；僅呼叫 <code>SyncUEWindowPosition()</code> 一次，將 UE 視窗位置與大小對齊本程式視窗。<strong><code>SyncUEWindowPosition()</code> 使用 <code>HWND_NOTOPMOST</code>，不將視窗送到底層</strong>，故視窗維持可見。若要看 UE 在後方，可再按「視窗層級」呼叫 <code>PutExternalWindowBehind()</code> 將外部視窗送到底層。狀態改為「UE 視窗已對齊（網頁可正常操作，若要看 Avatar 可再按視窗層級或手動拖曳）」。</td>
+    </tr>
+    <tr>
+        <td>MainWindow 啟用按鈕</td>
+        <td>不再註冊 <code>UETransparentMode_MouseMove</code>（不啟用滑鼠穿透）。提示改為：網頁與 F12 可正常操作；若要看 UE Avatar 請手動將 UE 視窗拖曳至本程式後方或並排顯示。</td>
+    </tr>
+    <tr>
+        <td>計時器欄位</td>
+        <td>移除未使用的 <code>_syncTimer</code>、<code>_watchdogTimer</code> 及 <code>Disable()</code>／<code>Dispose()</code> 內對其的停止邏輯。</td>
+    </tr>
+</table>
+
+<h4>如何避免／注意事項</h4>
+<ul>
+    <li>若需「UE 顯示在網頁上」且「網頁可點選」同時成立，目前做法為：<strong>手動排列視窗</strong>（將 UE 視窗拖曳至本程式後方或並排），不再使用全視窗透明疊加與滑鼠穿透。</li>
+    <li>未來若要做透明疊加，透明區域應限縮在<strong>非網頁區域</strong>（例如固定小區塊），並僅在該區塊內啟用滑鼠穿透，其餘區域保持可點選。</li>
+</ul>
+
+<h3 id="s7-8">7.8 顯示設定的路徑與主視窗置頂（2026-02-23）</h3>
+
+<p>本節記錄兩項與「啟動時預設網址」及「LaunchApp 啟動外部程式後主視窗焦點」相關的問題與解決方式。</p>
+
+<h4>一、顯示設定的路徑（DefaultUrl 未生效，仍顯示 localhost:9000）</h4>
+
+<h4>問題現象</h4>
+<ul>
+    <li>已在 <code>appsettings.json</code> 中將 <code>AppSettings.DefaultUrl</code> 設為本機 HTML 路徑（例如 <code>C:\Users\JORY\Downloads\bg-transparent.html</code>），但程式啟動後 WebView 仍顯示 <code>http://localhost:9000</code>，未依照設定載入指定檔案。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<ul>
+    <li>程式啟動時取得「起始網址」的邏輯原先可能僅依賴命令列參數或寫死的預設值；若未傳入網址參數，則直接使用 <code>http://localhost:9000</code>，未讀取 <code>appsettings.json</code> 中的 <code>DefaultUrl</code>。</li>
+    <li>發佈時若未將專案內的 <code>appsettings.json</code> 一併複製到輸出目錄，或輸出目錄內的 <code>appsettings.json</code> 仍為舊版（DefaultUrl 仍為 localhost:9000），執行發佈資料夾內的 exe 時讀到的就是預設的 localhost。</li>
+</ul>
+
+<h4>解決方法</h4>
+<table>
+    <tr><th>項目</th><th>作法</th></tr>
+    <tr>
+        <td>讀取 DefaultUrl</td>
+        <td>在 <code>GetStartUrlFromCommandLine()</code>（或等同取得起始 URL 的方法）中：若無命令列網址參數，則從 <code>AppDomain.CurrentDomain.BaseDirectory</code> 讀取 <code>appsettings.json</code>，使用 <code>System.Text.Json</code> 等解析 <code>AppSettings.DefaultUrl</code>。若 DefaultUrl 為 http(s) 網址則直接使用；若為本機路徑（如 <code>.html</code> / <code>.htm</code>），先 <code>Path.GetFullPath</code> 並檢查檔案存在後，轉成 <code>file://</code> URI 再回傳；解析失敗或無設定時才回傳 <code>http://localhost:9000</code>。</td>
+    </tr>
+    <tr>
+        <td>專案設定檔</td>
+        <td>在專案目錄的 <code>appsettings.json</code> 中將 <code>DefaultUrl</code> 設為欲使用的路徑，例如 <code>"DefaultUrl": "C:\\Users\\JORY\\Downloads\\bg-transparent.html"</code>（JSON 中反斜線須寫成 <code>\\</code>）。發佈時此檔會隨建置複製到輸出目錄，exe 會讀取同目錄的 <code>appsettings.json</code>。</td>
+    </tr>
+</table>
+
+<h4>若仍出現 localhost:9000，請確認</h4>
+<ul>
+    <li>執行的是<strong>發佈資料夾</strong>裡的 exe（例如 <code>Foyer-Release\FoyerApp.exe</code>），而不是在 Visual Studio 內直接執行（直接執行時工作目錄為專案目錄，且可能使用不同設定）。</li>
+    <li>該 exe <strong>同目錄</strong>的 <code>appsettings.json</code> 中 <code>AppSettings.DefaultUrl</code> 是否為上述路徑；JSON 內路徑反斜線須寫成 <code>\\</code>（如 <code>C:\\Users\\JORY\\Downloads\\bg-transparent.html</code>）。</li>
+</ul>
+
+<h4>二、主視窗拉到最上層（LaunchApp 啟動外部 exe 後主程式被蓋住）</h4>
+
+<h4>問題現象</h4>
+<ul>
+    <li>在 <code>appsettings.json</code> 的 <code>LaunchApp</code> 中設定了外部程式（例如 Chrome），主程式啟動後會一併啟動該 exe。啟動後<strong>外部程式視窗跑到最上層，FoyerApp 主視窗反而被蓋在後面</strong>，使用者需手動點選主程式才能回到控制台。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<p>透過 <code>Process.Start()</code> 啟動的外部程式會由作業系統賦予焦點並置於前景；WPF 主視窗在啟動外部程式後若未主動要求置前，就會維持在 Z-order 後方，造成「主程式被蓋住」的體感。</p>
+
+<h4>解決方法</h4>
+<p>在 <code>LaunchExternalApp()</code> 中，於 <code>Process.Start(startInfo)</code> 之後，以 <code>Dispatcher.InvokeAsync</code> 非同步執行「延遲後將主視窗帶到最前」的邏輯：</p>
+<ul>
+    <li><strong>第一次：</strong>延遲約 <strong>1 秒</strong> 後，呼叫 <code>Activate()</code>，再短暫設定 <code>Topmost = true</code> 後設回 <code>Topmost = false</code>（若 <code>IsLoaded</code> 仍為 true），讓主視窗有機會搶回前景。</li>
+    <li><strong>第二次：</strong>再延遲 <strong>2 秒</strong>（即啟動後約 3 秒）再執行一次相同的 Activate + Topmost 閃一下。因外部程式（如 Chrome）常較晚才完全取得焦點，兩次嘗試可提高主視窗重新置前的成功率。</li>
+</ul>
+<p>總共約 3 秒內嘗試兩次，避免單次延遲過長或只試一次導致仍被蓋住。實作時可用 <code>foreach (int delayMs in new[] { 1000, 2000 })</code> 搭配 <code>await Task.Delay(delayMs)</code>，每次延遲後執行 Activate 與 Topmost 切換，並在回調內檢查 <code>IsLoaded</code> 再操作視窗，避免視窗已關閉時仍存取 UI。</p>
+
+<h4>若仍常被外部程式蓋住</h4>
+<ul>
+    <li>可增加<strong>第三次</strong>延遲嘗試（例如啟動後約 5 秒）再執行一次 Activate + Topmost。</li>
+    <li>或改用 Win32 <code>SetForegroundWindow(mainWindowHandle)</code> 加強搶焦（需注意 Windows 對前景視窗切換的限制，通常需由使用者先與本程式有過互動較易成功）。</li>
+</ul>
+
+<h3 id="s7-9">7.9 隱藏時外部視窗未同步全螢幕與螢幕模擬自訂儲存（2026-03-02）</h3>
+
+<h4>一、隱藏後指定 exe 未一併全螢幕、出現邊框</h4>
+
+<h4>問題現象</h4>
+<ul>
+    <li>使用者已透過「視窗控制」完成「尋找視窗」與「同步位置」，指定 exe（如 Chrome、UE）與主視窗對齊。但點選隱藏控制面板（▲ 或 F11）進入全螢幕後，<strong>主視窗變為全螢幕，指定 exe 仍維持原本大小與位置</strong>，且該視窗<strong>出現邊框／標題列</strong>，未與主程式一起全螢幕，體感不一致。</li>
+</ul>
+
+<h4>為什麼會這樣（根因）</h4>
+<p>隱藏面板時僅對主視窗（WPF）做全螢幕處理（<code>Left=0, Top=0, Width=PrimaryScreenWidth, Height=PrimaryScreenHeight</code>），未通知 <code>UEWindowManager</code> 再次同步外部視窗；外部視窗的 Win32 樣式（<code>WS_CAPTION</code>、<code>WS_THICKFRAME</code>）未被移除，故全螢幕時仍顯示邊框。</p>
+
+<h4>解決方法</h4>
+<table>
+    <tr><th>項目</th><th>作法</th></tr>
+    <tr>
+        <td>隱藏動畫結束後</td>
+        <td>在 <code>HideControlPanel()</code> 的動畫 <code>timer.Tick</code> 完成、主視窗已設為全螢幕後，以 <code>Dispatcher.InvokeAsync</code> 延遲約 150ms 呼叫 <code>_ueWindowManager.SyncExternalWindowNow(makeBorderless: true)</code>，使外部視窗位置與大小與主視窗一致（全螢幕），並移除標題列與邊框。</td>
+    </tr>
+    <tr>
+        <td>顯示面板還原時</td>
+        <td>在 <code>ShowControlPanel()</code> 的動畫完成後，延遲約 100ms 呼叫 <code>_ueWindowManager.RestoreExternalWindowBorder()</code> 還原外部視窗的原始 style，再呼叫 <code>SyncExternalWindowNow(false)</code> 將外部視窗同步至目前主視窗的矩形。</td>
+    </tr>
+    <tr>
+        <td>UEWindowManager</td>
+        <td><code>MakeExternalWindowBorderless()</code> 內先以 <code>GetWindowLong(GWL_STYLE)</code> 取得並儲存至 <code>_savedExternalWindowStyle</code>，再移除 <code>WS_CAPTION | WS_THICKFRAME</code>；新增 <code>RestoreExternalWindowBorder()</code> 以 <code>SetWindowLong</code> 還原 <code>_savedExternalWindowStyle</code> 並 <code>SWP_FRAMECHANGED</code> 重繪。</td>
+    </tr>
+</table>
+
+<h4>二、螢幕模擬無法儲存自訂尺寸供下次選用</h4>
+
+<h4>問題現象</h4>
+<ul>
+    <li>「📐 螢幕模擬」僅提供固定預設（實際大小、Full HD、2K、4K、8K）與「自訂...」輸入寬高，<strong>無法將自訂尺寸儲存並命名</strong>，下次開啟視窗時無法直接從清單選用。且若名稱輸入與儲存按鈕同一列設計不當，會出現<strong>儲存按鍵被遮住</strong>或僅有大小欄位、無名稱欄位的體感。</li>
+</ul>
+
+<h4>解決方法</h4>
+<p>在 <code>ViewportSettingsWindow</code> 中新增使用者自訂預設的載入、儲存與刪除，並<strong>明確區分「大小」與「名稱」欄位、將儲存按鈕獨立一列</strong>，避免遮住或混淆：</p>
+<ul>
+    <li><strong>介面配置（自訂時）：</strong>選擇「自訂...」後顯示兩列：① <strong>寬</strong>、<strong>高</strong> 輸入框（第一列）；② <strong>名稱</strong> 輸入框與「<strong>儲存並命名</strong>」按鈕（第二列）。名稱欄位與儲存按鈕分開於同一列左右排列，按鈕獨立、不被輸入框遮住，使用者可先填寫寬、高、名稱後再按儲存。</li>
+    <li><strong>儲存邏輯：</strong>輸入寬、高與名稱後點擊「儲存並命名」，若名稱為空則提示「請在名稱欄位輸入此尺寸的名稱」；否則將該筆寫入 exe 同目錄的 <code>viewport_presets.json</code>（格式 <code>{"Presets":[{"Name":"...","Width":w,"Height":h},...]}</code>），並加入下拉清單；下次開啟螢幕模擬視窗時 <code>LoadUserPresetsFromFile()</code> 會載入並顯示。</li>
+    <li><strong>刪除：</strong>選中清單內的使用者預設時，於獨立一列顯示「刪除此預設」按鈕，確認後自 <code>_allPresets</code> 與 <code>viewport_presets.json</code> 移除。</li>
+    <li><strong>ViewportPresetItem：</strong>新增 <code>Name</code>、<code>IsUserPreset</code> 屬性，使用者預設的 <code>Display</code> 為「名稱 (寬 × 高）」。</li>
+</ul>
+<p><strong>螢幕模擬視窗版面摘要：</strong>標題列 → 預設下拉清單 +「套用」→ 自訂時：寬／高列 → 名稱 +「儲存並命名」列（或選中使用者預設時：「刪除此預設」列）→ 說明文字 →「關閉」。名稱與儲存按鈕同一列但分欄顯示，避免儲存按鍵被遮住。</p>
+
+<h3 id="s7-10">7.10 螢幕亮度與色彩（2026-03-02）</h3>
+
+<p>自 v3.1.8 起，主程式書籤列新增「🖥️ 螢幕亮度與色彩」功能，可於彈出視窗中調整螢幕亮度、對比與 Gamma（含分通道 R/G/B），並支援設定檔儲存與套用；設計上同時支援<strong>筆電內建螢幕</strong>與<strong>Kiosk／外接螢幕</strong>，不依賴單一硬體類型。</p>
+
+<h4>一、功能概述</h4>
+<ul>
+    <li><strong>入口：</strong>主視窗書籤列按鈕「🖥️ 螢幕亮度與色彩」，點擊後開啟 <code>DisplaySettingsWindow</code>（獨立視窗，<code>WindowStartupLocation="CenterScreen"</code>，不設定 Owner 以避免主視窗透明導致子視窗閃退）。</li>
+    <li><strong>螢幕選擇：</strong>下拉選單可選「全部 (筆電用 WMI / 多螢幕逐一套用)」或個別「螢幕 1」「螢幕 2」等；選「全部」時亮度會先以 WMI 設定（涵蓋筆電內建），再對列舉到的每個螢幕以 DDC/CI 設定亮度與對比，Gamma 則對所有螢幕套用；選單一螢幕時僅對該螢幕套用。</li>
+    <li><strong>可調參數：</strong>
+        <ul>
+            <li><strong>亮度</strong>（0–100，步進 1）：依螢幕支援 DDC/CI 或 WMI 寫入。</li>
+            <li><strong>對比</strong>（0–100，步進 1）：依螢幕 DDC/CI 支援寫入（無 DDC/CI 時僅能調亮度與 Gamma）。</li>
+            <li><strong>Gamma 整體</strong>（0.5–2.5，步進 0.05）：拖動時會同步更新下方 R/G/B 三通道數值，便於整體明暗一致。</li>
+            <li><strong>Gamma R / G / B</strong>（各 0.5–2.5，步進 0.05）：紅、綠、藍分通道，可微調色偏或色溫。</li>
+        </ul>
+    </li>
+    <li><strong>套用與還原：</strong>「套用目前設定」依目前選中的螢幕（全部或單一）寫入亮度、對比與 Gamma R/G/B；「還原預設」將亮度 50、對比 50、Gamma 整體與 R/G/B 皆設為 1.0 並立即套用。</li>
+    <li><strong>設定檔：</strong>可將目前參數「儲存為...」命名後寫入 exe 同目錄 <code>display_profiles.json</code>；下拉選單可選已儲存設定檔後按「套用」載入並寫入螢幕；「刪除」可自清單與檔案移除該筆設定。</li>
+</ul>
+
+<h4>二、實作架構與方法</h4>
+
+<p><strong>1. MonitorDisplayHelper（靜態輔助類別）</strong></p>
+<p>負責螢幕列舉與亮度／對比／Gamma 的底層呼叫，不依賴 UI，位於專案根目錄 <code>MonitorDisplayHelper.cs</code>。</p>
+<table>
+    <tr><th>項目</th><th>說明</th></tr>
+    <tr><td>螢幕列舉</td><td><code>EnumerateMonitors()</code>：以 <code>EnumDisplayMonitors</code> 列舉所有螢幕，對每個 <code>HMONITOR</code> 呼叫 <code>GetMonitorInfo</code> 取得裝置名稱（供 Gamma 用），並以 <code>GetNumberOfPhysicalMonitorsFromHMONITOR</code> / <code>GetPhysicalMonitorsFromHMONITOR</code>（dxva2.dll）取得實體螢幕 handle；以 <code>GetMonitorBrightness</code> / <code>GetMonitorContrast</code> 偵測是否支援亮度與對比。回傳 <code>List&lt;MonitorInfo&gt;</code>，內含 <code>DisplayName</code>、<code>PhysicalHandle</code>、<code>DeviceName</code>、<code>SupportsBrightness</code>、<code>SupportsContrast</code>。列舉過程以 try-catch 包裹，單一螢幕失敗不影響其他螢幕，整體失敗回傳空清單。</td></tr>
+    <tr><td>亮度</td><td><code>SetBrightness(MonitorInfo?, int percent)</code>：若該螢幕具 <code>PhysicalHandle</code> 且 <code>SupportsBrightness</code> 則以 <code>SetMonitorBrightness</code>（dxva2）寫入；否則呼叫 <code>SetBrightnessWmi(uint)</code>，透過 WMI <code>WmiMonitorBrightnessMethods.WmiSetBrightness</code> 設定（筆電內建常用）。<code>GetBrightness(MonitorInfo?)</code>：先試 DDC/CI <code>GetMonitorBrightness</code>，失敗則查 WMI <code>WmiMonitorBrightness</code> 的 <code>CurrentBrightness</code>。</td></tr>
+    <tr><td>對比</td><td><code>SetContrast(MonitorInfo?, int percent)</code> / <code>GetContrast(MonitorInfo?)</code>：僅透過 DDC/CI（<code>SetMonitorContrast</code> / <code>GetMonitorContrast</code>），無 WMI 備援。</td></tr>
+    <tr><td>Gamma</td><td><code>SetGamma(MonitorInfo?, double gammaR, double gammaG, double gammaB)</code>：以 <code>CreateDC("DISPLAY", monitor.DeviceName, ...)</code> 取得該螢幕 HDC（若無裝置名則 <code>CreateDC(null, null, null, IntPtr.Zero)</code>），組裝 <code>GAMMA_RAMP</code>（256 點，依 1/gamma 次方計算），呼叫 <code>SetDeviceGammaRamp</code>（gdi32）寫入後 <code>DeleteDC</code>。<code>SetGammaAllMonitors(double, double, double)</code>：對 <code>EnumerateMonitors()</code> 結果逐台依 <code>DeviceName</code> 呼叫 <code>SetGamma</code>，無裝置名時仍以單一 <code>SetGamma(null, ...)</code> 備援。</td></tr>
+</table>
+
+<p><strong>2. DisplaySettingsWindow（WPF 視窗）</strong></p>
+<p>UI 定義於 <code>DisplaySettingsWindow.xaml</code>，邏輯於 <code>DisplaySettingsWindow.xaml.cs</code>。</p>
+<ul>
+    <li><strong>建構與顯示：</strong>建構式僅呼叫 <code>InitializeComponent()</code>；所有螢幕列舉、設定檔載入、讀取目前亮度／對比均於 <code>Window_Loaded</code> 中執行，避免建構階段 P/Invoke 或 WMI 拋錯導致視窗無法顯示。</li>
+    <li><strong>載入流程：</strong>Loaded 時先僅加入「全部」選項並設定預設滑桿值（<code>SetDefaultSliderValues()</code>），再以 <code>Dispatcher.BeginInvoke(..., DispatcherPriority.Loaded)</code> 非同步執行 <code>LoadMonitors()</code>（呼叫 <code>EnumerateMonitors()</code> 並更新下拉清單）與 <code>LoadCurrentValues()</code>（依選中螢幕讀取亮度／對比並更新滑桿）。任一步驟拋錯皆以 try-catch 捕捉並以 MessageBox 提示，視窗保持開啟。</li>
+    <li><strong>ValueChanged 防呆：</strong>亮度／對比／Gamma 滑桿的 ValueChanged 事件中，除 <code>_updatingUi</code> 外增加 <code>!IsLoaded</code> 與對應 TextBlock 的 null 檢查，避免 InitializeComponent 時因預設值觸發 ValueChanged 而存取尚未建立的控制項導致 NullReferenceException。</li>
+    <li><strong>Gamma 整體同步：</strong>「Gamma 整體」滑桿的 ValueChanged 中，若未在 <code>_updatingUi</code>，則將 Gamma R / G / B 三滑桿與其顯示文字一併設為同一數值，實現「拖動整體即同步三通道」。</li>
+    <li><strong>套用邏輯：</strong><code>ApplyCurrentValues()</code> 依目前選項（全部或單一螢幕）呼叫 <code>SetBrightness</code>、<code>SetContrast</code>、<code>SetGamma</code> 或 <code>SetGammaAllMonitors</code>，數值取自各滑桿（Gamma 以 R/G/B 三滑桿為準）。</li>
+    <li><strong>設定檔：</strong><code>DisplayProfile</code> 含 <code>Name, Brightness, Contrast, Gamma, GammaR, GammaG, GammaB</code>。儲存時寫入 <code>display_profiles.json</code>（<code>{"Profiles":[...]}</code>）；載入時若舊檔無 <code>GammaR/GammaG/GammaB</code> 則以 <code>Gamma</code> 填補，相容舊設定。</li>
+</ul>
+
+<h4>三、參數與設定檔格式</h4>
+<table>
+    <tr><th>參數</th><th>範圍</th><th>步進</th><th>說明</th></tr>
+    <tr><td>亮度</td><td>0–100</td><td>1</td><td>DDC/CI 或 WMI；選「全部」時先 WMI 再逐台 DDC/CI。</td></tr>
+    <tr><td>對比</td><td>0–100</td><td>1</td><td>僅 DDC/CI；不支援之螢幕略過。</td></tr>
+    <tr><td>Gamma 整體</td><td>0.5–2.5</td><td>0.05</td><td>拖動時同步寫入 R/G/B 三滑桿。</td></tr>
+    <tr><td>Gamma R / G / B</td><td>0.5–2.5</td><td>0.05</td><td>套用時以三通道分別寫入 <code>SetDeviceGammaRamp</code>。</td></tr>
+</table>
+<p><strong>display_profiles.json</strong> 範例：</p>
+<pre><code>{
+  "Profiles": [
+    {
+      "Name": "辦公室",
+      "Brightness": 70,
+      "Contrast": 55,
+      "Gamma": 1.0,
+      "GammaR": 1.0,
+      "GammaG": 1.0,
+      "GammaB": 1.0
+    }
+  ]
+}</code></pre>
+
+<h4>四、筆電與 Kiosk 支援說明</h4>
+<table>
+    <tr><th>環境</th><th>亮度</th><th>對比</th><th>Gamma</th></tr>
+    <tr><td>筆電內建</td><td>WMI（<code>WmiMonitorBrightnessMethods</code>）或該螢幕 DDC/CI（若驅動有揭露）</td><td>該螢幕若支援 DDC/CI 則可調</td><td>依 <code>DeviceName</code> 以 <code>CreateDC</code> + <code>SetDeviceGammaRamp</code> 套用</td></tr>
+    <tr><td>Kiosk / 外接螢幕</td><td>各螢幕 DDC/CI（<code>SetMonitorBrightness</code>）</td><td>各螢幕 DDC/CI（<code>SetMonitorContrast</code>）</td><td>逐台依裝置名稱套用 R/G/B Gamma</td></tr>
+</table>
+<p>選「全部」時，亮度會先執行一次 WMI（涵蓋常見筆電內建），再對 <code>EnumerateMonitors()</code> 回傳的每個螢幕依序設定 DDC/CI 亮度與對比，最後 <code>SetGammaAllMonitors</code> 對所有螢幕套用目前 Gamma R/G/B。因此同一台筆電若內建螢幕同時出現在 WMI 與 DDC/CI 列舉中，可能被寫入兩次亮度，數值相同不影響結果。</p>
+
+<h4>五、相關檔案與入口</h4>
+<ul>
+    <li><strong>MainWindow.xaml：</strong>書籤按鈕 <code>BookmarkDisplaySettings</code>（「🖥️ 螢幕亮度與色彩」），<code>Click="OpenDisplaySettingsButton_Click"</code>。</li>
+    <li><strong>MainWindow.xaml.cs：</strong><code>OpenDisplaySettingsButton_Click</code> 內以 try-catch 建立 <code>DisplaySettingsWindow</code> 並 <code>ShowDialog()</code>，若建構或顯示過程拋錯則 MessageBox 顯示例外訊息，避免無提示閃退。</li>
+    <li><strong>MonitorDisplayHelper.cs：</strong>P/Invoke 與 WMI 呼叫、<code>EnumerateMonitors</code>、<code>SetBrightness</code> / <code>GetBrightness</code>、<code>SetContrast</code> / <code>GetContrast</code>、<code>SetGamma</code> / <code>SetGammaAllMonitors</code>。</li>
+    <li><strong>DisplaySettingsWindow.xaml / .xaml.cs：</strong>視窗版面、滑桿與設定檔 ComboBox、套用／還原／儲存／刪除邏輯。</li>
+    <li><strong>發佈目錄：</strong>執行時於 exe 同目錄讀寫 <code>display_profiles.json</code>，無則僅套用、不儲存時不建立。</li>
+</ul>
+
+<h4 id="s7-10-brightness">六、亮度 DDC/CI 設定邏輯修正（2026-03-05）</h4>
+<p>部分螢幕支援以 DDC/CI <code>SetMonitorBrightness</code> 寫入亮度，但<strong>讀取</strong>亮度時 <code>GetMonitorBrightness</code> 會失敗或未正確回傳，導致列舉時 <code>SupportsBrightness</code> 為 false，程式僅走 WMI；在桌機／外接螢幕環境下 WMI 通常只對筆電內建有效，故使用者會感到「只有對比有作用、亮度無作用」。</p>
+<p><strong>修正方式：</strong>在 <code>MonitorDisplayHelper.SetBrightness</code> 中，改為只要該螢幕具 DDC/CI 實體 handle（<code>PhysicalHandle != IntPtr.Zero</code>）即<strong>先嘗試</strong> <code>SetMonitorBrightness</code>，不再依賴 <code>SupportsBrightness</code>（該旗標仍用於 <code>GetBrightness</code> 讀取）。若 DDC/CI 設定失敗再 fallback 至 WMI。選「全部」時會先執行一次 WMI，再對列舉到的每台螢幕以 DDC/CI 設亮度，外接螢幕有 handle 即會嘗試寫入，多數情況下亮度可正常生效。</p>
+
+<h4 id="s7-10-sync">七、同步當下電腦亮度與即時套用</h4>
+<p>為使介面與實際螢幕狀態一致，並在拖動滑桿時即時反映至螢幕，自 v3.1.10 起實作以下兩點。</p>
+<p><strong>1. 開啟／切換螢幕時同步當下電腦亮度與對比</strong></p>
+<ul>
+    <li><strong>LoadCurrentValues：</strong>開啟視窗或切換「全部／單一螢幕」時，從系統讀取目前亮度與對比並寫入滑桿。選「全部」時：亮度先試 WMI <code>GetBrightness(null)</code>，若無值則依序對 <code>_monitors</code> 呼叫 <code>GetBrightness(m)</code> 取第一個有效值；對比則依序對各螢幕 <code>GetContrast(m)</code> 取第一個有效值。選單一螢幕時：直接 <code>GetBrightness(item.Monitor)</code>、<code>GetContrast(item.Monitor)</code>。</li>
+    <li><strong>GetBrightness 讀取邏輯：</strong><code>MonitorDisplayHelper.GetBrightness</code> 改為只要有 <code>PhysicalHandle</code> 即嘗試 DDC/CI <code>GetMonitorBrightness</code>（不再依賴 <code>SupportsBrightness</code>），與 Set 邏輯一致，以便外接螢幕也能讀回目前亮度。</li>
+</ul>
+<p><strong>2. 拖動滑桿即時套用（debounce）</strong></p>
+<ul>
+    <li>亮度、對比、Gamma 整體與 R/G/B 任一滑桿 <code>ValueChanged</code> 時，除更新右側數值外，會啟動一組 <code>DispatcherTimer</code>（約 250ms debounce）。計時結束後自動呼叫 <code>ApplyCurrentValues()</code>，將目前滑桿值寫入螢幕，無需再按「套用目前設定」即可即時生效。</li>
+    <li>實作：<code>ScheduleApplyDebounce()</code> 於每次滑桿變更時重設計時器；<code>ApplyDebounceTimer_Tick</code> 內執行 <code>ApplyCurrentValues()</code>。可避免拖動過程中過於頻繁呼叫 API。</li>
+</ul>
+
+<h3 id="s7-12">7.12 發佈 exe 無法同步螢幕亮度之修正（2026-03-09）</h3>
+
+<h4>一、問題現象與原因</h4>
+<p>在開發環境以 <code>dotnet run</code> 執行時，「螢幕亮度與色彩」視窗可正常讀取當下亮度／對比並即時套用；但將程式發佈為 self-contained exe 並從發佈資料夾（如 Foyer-Release）直接執行 exe 時，<strong>無法同步當前螢幕亮度</strong>（滑桿不顯示實際值、或拖動後螢幕無反應），導致使用者誤以為「發佈後的 exe 少了某些檔案」或「設定未更新」。</p>
+
+<h4>二、可能原因分析</h4>
+<table>
+    <tr><th>原因</th><th>說明</th></tr>
+    <tr><td>工作目錄不一致</td><td><code>dotnet run</code> 時目前工作目錄為專案目錄；雙擊 exe 或由捷徑啟動時，工作目錄可能為 exe 所在資料夾或捷徑的「開始於」。若程式或底層 API（WMI、設定檔路徑）依賴 <code>Environment.CurrentDirectory</code>，在 exe 環境下會與開發時不一致，導致讀寫失敗或找不到設定。</td></tr>
+    <tr><td>螢幕列舉 callback 被 GC 回收</td><td>傳給 Win32 <code>EnumDisplayMonitors</code> 的 managed delegate 若未長期持有，在發佈 exe 的執行環境下可能被 GC 回收，導致 native 回呼時找不到有效 delegate，列舉結果為空，後續 DDC/CI 讀寫皆無法進行。</td></tr>
+    <tr><td>COM／WMI／DDC 初始化時機</td><td>發佈 exe 啟動後，視窗一顯示就立即以 <code>Dispatcher.BeginInvoke</code> 列舉螢幕並讀取亮度；此時 COM／WMI 或 DDC/CI 可能尚未完全就緒，導致列舉失敗或讀取回傳空值，滑桿僅顯示預設 50。</td></tr>
+    <tr><td>發佈輸出殘留舊檔</td><td>若未先清空發佈資料夾即再次 publish，部分舊 DLL 或 exe 可能未被覆蓋，執行時仍載入舊版邏輯，表現為「已更新 exe 仍無法同步」。</td></tr>
+</table>
+
+<h4>三、解決方法（實作摘要）</h4>
+
+<p><strong>1. 統一工作目錄（App.xaml.cs）</strong></p>
+<p>在程式最早執行的 <code>InitLibPath()</code>（<code>[ModuleInitializer]</code>）內，於讀取 lib 路徑前先設定：</p>
+<pre><code>Environment.CurrentDirectory = AppContext.BaseDirectory;</code></pre>
+<p>如此不論以 <code>dotnet run</code> 或從發佈資料夾執行 exe，目前工作目錄皆為 exe（或主程式集）所在目錄，設定檔路徑、相對路徑及依賴工作目錄的 API 行為與開發時一致。</p>
+
+<p><strong>2. 持穩 EnumDisplayMonitors 的 callback（MonitorDisplayHelper.cs）</strong></p>
+<p>將傳給 <code>EnumDisplayMonitors</code> 的 delegate 改為靜態欄位持有，避免被 GC 回收：</p>
+<pre><code>private static readonly EnumMonitorsDelegate MonitorEnumProcDelegate = MonitorEnumProc;
+// 列舉時使用 MonitorEnumProcDelegate 而非 MonitorEnumProc
+EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, MonitorEnumProcDelegate, GCHandle.ToIntPtr(gch));</code></pre>
+<p>發佈 exe 下 native 回呼時即可穩定呼叫到 managed callback，螢幕列舉與後續 DDC/CI 讀寫可正常執行。</p>
+
+<p><strong>3. 視窗載入時先 WMI 再延遲列舉（DisplaySettingsWindow.xaml.cs）</strong></p>
+<ul>
+    <li><strong>TrySyncWmiBrightnessOnce()：</strong>在 <code>Window_Loaded</code> 中，於設定預設滑桿值後<strong>立即</strong>呼叫一次 <code>GetBrightness(null)</code>（僅走 WMI），將結果寫入亮度滑桿。筆電內建螢幕在 exe 環境下即可先顯示實際亮度，不依賴螢幕列舉。</li>
+    <li><strong>延遲 150ms 再列舉與讀取：</strong>不再使用 <code>Dispatcher.BeginInvoke(..., Loaded)</code> 立即列舉，改為以 <code>DispatcherTimer</code> 延遲約 150ms 後再執行 <code>LoadMonitors()</code> 與 <code>LoadCurrentValues()</code>，讓 COM／WMI／DDC 在視窗完全顯示後有時間就緒，提高列舉與讀取成功率。</li>
+</ul>
+
+<p><strong>4. 發佈前清空輸出資料夾並寫入建置標記（發佈流程與 csproj）</strong></p>
+<ul>
+    <li>發佈前先<strong>刪除發佈目標資料夾內所有內容</strong>（或刪除整個資料夾後再 publish），再執行 <code>dotnet publish ... -o Foyer-Release</code>，確保無舊檔殘留，所有 DLL 與 exe 皆為本次建置產物。</li>
+    <li>專案內新增 Target <code>WriteBuildInfo</code>（<code>AfterTargets="Build"</code>），於建置輸出目錄寫入 <code>build_info.txt</code>（建置時間、版本號），方便比對發佈資料夾內 <code>FoyerApp.dll</code> 的修改日期，確認是否為最新建置。</li>
+</ul>
+
+<h4>四、相關檔案與程式位置</h4>
+<table>
+    <tr><th>檔案</th><th>變更內容</th></tr>
+    <tr><td><code>App.xaml.cs</code></td><td><code>InitLibPath()</code> 開頭加入 <code>Environment.CurrentDirectory = baseDir;</code>（<code>baseDir = AppContext.BaseDirectory</code>）。</td></tr>
+    <tr><td><code>MonitorDisplayHelper.cs</code></td><td>新增 <code>private static readonly EnumMonitorsDelegate MonitorEnumProcDelegate = MonitorEnumProc;</code>，<code>EnumerateMonitors()</code> 內改為傳入 <code>MonitorEnumProcDelegate</code>。</td></tr>
+    <tr><td><code>DisplaySettingsWindow.xaml.cs</code></td><td><code>Window_Loaded</code>：新增 <code>TrySyncWmiBrightnessOnce()</code> 並於設定預設值後呼叫；改為以 <code>DispatcherTimer</code>（Interval 150ms）延遲執行 <code>LoadMonitors()</code> 與 <code>LoadCurrentValues()</code>，並在 Tick 時卸除事件避免重複觸發。</td></tr>
+    <tr><td><code>FoyerApp.csproj</code></td><td>新增 Target <code>WriteBuildInfo</code>（<code>AfterTargets="Build"</code>），寫入 <code>$(OutputPath)build_info.txt</code>（BuildTime、Version、Project）。</td></tr>
+</table>
+
+<h4>五、發佈後驗證建議</h4>
+<ul>
+    <li>確認執行的是<strong>發佈資料夾內</strong>的 <code>FoyerApp.exe</code>（例如 <code>C:\...\Foyer-Release\FoyerApp.exe</code>），而非專案 bin 或舊路徑的 exe。</li>
+    <li>查看發佈資料夾內 <code>FoyerApp.dll</code> 的「修改日期」是否為本次發佈日；若有 <code>build_info.txt</code>（建置輸出目錄），可對照其中 BuildTime 確認為最新建置。</li>
+    <li>若仍無法同步，可檢查防毒／權限是否阻擋 WMI 或 DDC/CI；筆電請確認驅動支援 WMI 亮度，外接螢幕請於 OSD 開啟 DDC/CI。</li>
+</ul>
+
+<hr>
+
+<h3 id="s7-11">7.11 LaunchApp 外部視窗自動置底 + 亮度滑桿立即同步（2026-03-05）</h3>
+
+<h4>一、問題描述</h4>
+<ul>
+    <li><strong>外部視窗覆蓋 WebView：</strong>appsettings.json 的 <code>LaunchApp</code> 指定的 exe 啟動後，其視窗會搶佔最上層 Z-order，覆蓋主程式的 WebView，即使主視窗呼叫 <code>Activate()</code>／<code>Topmost=true</code> 也只能短暫帶回，外部視窗仍未被推到底層。</li>
+    <li><strong>亮度滑桿初始顯示 50：</strong>開啟「螢幕亮度與色彩」視窗時，<code>SetDefaultSliderValues()</code> 先同步設定 50，之後才由 <code>Dispatcher.BeginInvoke</code>（<code>DispatcherPriority.Loaded</code>）非同步呼叫 <code>LoadCurrentValues()</code> 讀取實際值，導致使用者看到滑桿從 50 跳到真實亮度的短暫閃爍。</li>
+</ul>
+
+<h4>二、修正方式</h4>
+<p><strong>1. LaunchExternalApp — 自動尋找並置底外部視窗</strong></p>
+<ul>
+    <li><strong>新啟動情境：</strong>啟動外部 exe 後，延遲輪詢由 <code>new[] { 1000, 2000, 3500, 5000 }</code>（毫秒）組成，在每一輪除 <code>Activate()</code>／<code>Topmost=true/false</code> 外，還額外呼叫 <code>_ueWindowManager.FindWindowByProcessName(_launchedExternalProcessName)</code>，找到後立即呼叫 <code>_ueWindowManager.PutExternalWindowBehind()</code>，以三步驟 SetWindowPos（主視窗 TOPMOST → 外部視窗 NOTOPMOST+SHOWWINDOW → 主視窗 NOTOPMOST）確保外部視窗在底層且仍可見。</li>
+    <li><strong>已在執行情境（early return）：</strong>若 <code>GetProcessesByName(processName).Length &gt; 0</code>，原本直接 <code>return</code>，現改為先啟動一組獨立延遲（<code>new[] { 500, 1500, 3000 }</code> ms），同樣呼叫 <code>FindWindowByProcessName</code> + <code>PutExternalWindowBehind()</code>，再 <code>return</code>。</li>
+</ul>
+<p><strong>2. DisplaySettingsWindow.Window_Loaded — 同步呼叫 LoadCurrentValues</strong></p>
+<ul>
+    <li>在 <code>SetDefaultSliderValues()</code> 之後、<code>Dispatcher.BeginInvoke</code> 之前，立即同步呼叫一次 <code>try { LoadCurrentValues(); } catch { }</code>。此時 <code>_monitors</code> 為空，僅走 WMI（<code>GetBrightness(null)</code>），對筆電內建螢幕即時同步；外接螢幕則在後續 <code>BeginInvoke</code> 完成 <code>LoadMonitors()</code> 後再次 <code>LoadCurrentValues()</code> 更新。</li>
+    <li>結果：開啟視窗後滑桿立即顯示當下亮度，不再有短暫停留在 50 的閃爍。</li>
+</ul>
+
+<h4>三、相關程式碼</h4>
+<table>
+    <tr><th style="width:40%">位置</th><th>變更說明</th></tr>
+    <tr><td><code>MainWindow.xaml.cs</code><br><code>LaunchExternalApp()</code></td><td>延遲陣列由 <code>{1000, 2000}</code> 改為 <code>{1000, 2000, 3500, 5000}</code>；每輪新增 <code>FindWindowByProcessName</code> + <code>PutExternalWindowBehind()</code>。已執行情境（early return）前新增獨立延遲 <code>{500, 1500, 3000}</code> ms 同樣執行置底。</td></tr>
+    <tr><td><code>DisplaySettingsWindow.xaml.cs</code><br><code>Window_Loaded()</code></td><td>在 <code>SetDefaultSliderValues()</code> 後、<code>BeginInvoke</code> 前插入 <code>try { LoadCurrentValues(); } catch { }</code>。</td></tr>
+</table>
+
+<hr>
+
+<!-- ==================== Section 8 ==================== -->
+<h2 id="section8">8. 優化方向</h2>
+
+<h3>8.1 效能優化</h3>
+
+<table>
+    <tr><th>項目</th><th>現況</th><th>優化建議</th><th>優先級</th></tr>
+    <tr>
+        <td>延遲載入</td>
+        <td>啟動時載入所有硬體</td>
+        <td>展開控制面板時才載入</td>
+        <td><span class="badge badge-warning">中</span></td>
+    </tr>
+    <tr>
+        <td>裝置監聽</td>
+        <td>手動重新整理</td>
+        <td>監聽 USB 插拔事件自動更新</td>
+        <td><span class="badge badge-info">低</span></td>
+    </tr>
+    <tr>
+        <td>記憶體優化</td>
+        <td>攝像頭常駐</td>
+        <td>隱藏時釋放攝像頭資源</td>
+        <td><span class="badge badge-warning">中</span></td>
+    </tr>
+</table>
+
+<h3>8.2 功能擴展</h3>
+
+<ol>
+    <li><strong>設定持久化</strong> - 儲存使用者偏好（預設裝置、音量）</li>
+    <li><strong>多螢幕支援</strong> - Kiosk 模式下鎖定特定螢幕</li>
+    <li><strong>錯誤日誌</strong> - 加入檔案日誌方便遠端除錯</li>
+    <li><strong>自動重連</strong> - 網頁載入失敗時自動重試</li>
+    <li><strong>OTA 更新</strong> - 雲端更新機制（已預留 AutoUpdater 框架）</li>
+</ol>
+
+<h3>8.3 安全性強化</h3>
+
+<ol>
+    <li><strong>URL 白名單</strong> - 限制 WebView2 只能導航到特定網域</li>
+    <li><strong>禁用 DevTools</strong> - 生產環境關閉開發者工具</li>
+    <li><strong>CSP 注入</strong> - 內容安全策略防止 XSS</li>
+</ol>
+
+<hr>
+
+<!-- ==================== Section 9 ==================== -->
+<h2 id="section9">9. 故障排除</h2>
+
+<table>
+    <tr><th>問題</th><th>可能原因</th><th>解決方案</th></tr>
+    <tr>
+        <td>攝像頭列表為空</td>
+        <td>沒有連接攝像頭 / 驅動問題</td>
+        <td>檢查裝置管理員、重新插拔</td>
+    </tr>
+    <tr>
+        <td>攝像頭顯示黑屏</td>
+        <td>被其他程式佔用</td>
+        <td>關閉其他使用攝像頭的程式</td>
+    </tr>
+    <tr>
+        <td>無法播放測試音效</td>
+        <td>音訊裝置問題</td>
+        <td>檢查喇叭連接、音量設定</td>
+    </tr>
+    <tr>
+        <td>WebView2 載入失敗</td>
+        <td>Runtime 未安裝</td>
+        <td>下載並安裝 WebView2 Runtime</td>
+    </tr>
+    <tr>
+        <td>視窗透明無效</td>
+        <td>網頁背景不透明</td>
+        <td>確保網頁 CSS 設定 background: transparent</td>
+    </tr>
+    <tr>
+        <td>全螢幕時無法與網頁互動（點擊、打字無反應）</td>
+        <td>Popup 全寬擋住輸入；或透明視窗導致輸入穿透</td>
+        <td>見 <a href="#s7-4">§7.4 全螢幕時無法與網頁互動</a>：Popup 改為僅按鈕大小（Custom 定位），WebView 外層 Border 改為 <code>#01000000</code></td>
+    </tr>
+    <tr>
+        <td>UE 已啟動但未找到視窗</td>
+        <td>視窗標題與程式內比對字串不一致；或 UE 視窗尚未建立就結束輪詢</td>
+        <td>見 <a href="#s7-6">§7.6 UE 已啟動但未找到視窗</a>：已加入部分標題比對（列舉視窗、關鍵字「UEProject」「Unreal Engine」）與延長等待；可於「Debug 工具」手動「尋找 UE 視窗」</td>
+    </tr>
+    <tr>
+        <td>啟用透明模式後網頁無法點選、F12 無反應</td>
+        <td>全視窗設為透明區域並啟用滑鼠穿透（WS_EX_TRANSPARENT），輸入穿過 WPF 到 UE</td>
+        <td>見 <a href="#s7-7">§7.7 啟用透明模式後網頁無法點選</a>：已改為僅對齊 UE 視窗、不強制置頂與滑鼠穿透；若要看 Avatar 請手動將 UE 視窗拖曳至本程式後方</td>
+    </tr>
+    <tr>
+        <td>exe 無法啟動</td>
+        <td>缺少 VC++ Runtime</td>
+        <td>安裝 Visual C++ Redistributable</td>
+    </tr>
+</table>
+
+<hr>
+
+<!-- ==================== Section 10 ==================== -->
+<h2 id="section10">10. 參考文獻</h2>
+
+<h3>10.1 官方文件</h3>
+<ol class="ref-list">
+    <li>
+        <strong>Microsoft WebView2 Documentation</strong><br>
+        <a href="https://docs.microsoft.com/microsoft-edge/webview2/" target="_blank">https://docs.microsoft.com/microsoft-edge/webview2/</a><br>
+        WebView2 官方開發文件，包含 API 參考和範例
+    </li>
+    <li>
+        <strong>NAudio Documentation</strong><br>
+        <a href="https://github.com/naudio/NAudio/wiki" target="_blank">https://github.com/naudio/NAudio/wiki</a><br>
+        .NET 音訊處理庫官方 Wiki
+    </li>
+    <li>
+        <strong>OpenCvSharp Documentation</strong><br>
+        <a href="https://github.com/shimat/opencvsharp" target="_blank">https://github.com/shimat/opencvsharp</a><br>
+        OpenCV 的 .NET 封裝庫
+    </li>
+    <li>
+        <strong>WPF Official Documentation</strong><br>
+        <a href="https://docs.microsoft.com/dotnet/desktop/wpf/" target="_blank">https://docs.microsoft.com/dotnet/desktop/wpf/</a><br>
+        Windows Presentation Foundation 官方文件
+    </li>
+    <li>
+        <strong>MDN - Secure Contexts</strong><br>
+        <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts" target="_blank">https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts</a><br>
+        解釋為何 getUserMedia 需要安全上下文
+    </li>
+</ol>
+
+<h3>10.2 技術文章</h3>
+<ol class="ref-list" start="6">
+    <li>
+        <strong>WebView2 Transparency Support</strong><br>
+        <a href="https://github.com/MicrosoftEdge/WebView2Feedback/issues/25" target="_blank">WebView2Feedback Issue #25</a><br>
+        討論 WebView2 透明背景的實作方式
+    </li>
+    <li>
+        <strong>Windows Core Audio APIs</strong><br>
+        <a href="https://docs.microsoft.com/windows/win32/coreaudio/" target="_blank">https://docs.microsoft.com/windows/win32/coreaudio/</a><br>
+        Windows 音訊 API 底層原理
+    </li>
+    <li>
+        <strong>DirectShow vs Media Foundation</strong><br>
+        <a href="https://docs.microsoft.com/windows/win32/medfound/" target="_blank">Media Foundation Documentation</a><br>
+        Windows 視訊擷取 API 比較
+    </li>
+</ol>
+
+<h3>10.3 開源專案</h3>
+<ol class="ref-list" start="9">
+    <li>
+        <strong>NAudio</strong> (MIT License)<br>
+        作者：Mark Heath<br>
+        GitHub：<a href="https://github.com/naudio/NAudio" target="_blank">https://github.com/naudio/NAudio</a>
+    </li>
+    <li>
+        <strong>OpenCvSharp</strong> (Apache 2.0 License)<br>
+        作者：shimat<br>
+        GitHub：<a href="https://github.com/shimat/opencvsharp" target="_blank">https://github.com/shimat/opencvsharp</a>
+    </li>
+    <li>
+        <strong>WebView2 Samples</strong> (MIT License)<br>
+        作者：Microsoft<br>
+        GitHub：<a href="https://github.com/MicrosoftEdge/WebView2Samples" target="_blank">https://github.com/MicrosoftEdge/WebView2Samples</a>
+    </li>
+</ol>
+
+<hr>
+
+<!-- ==================== Section 11 ==================== -->
+<h2 id="section11">11. 版本歷史</h2>
+
+<table>
+    <tr><th>版本</th><th>日期</th><th>變更內容</th></tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.11</span></td>
+        <td>2026-03-09</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>發佈 exe 無法同步螢幕亮度之修正：</strong>以 <code>dotnet publish</code> 產生的 exe 執行時，螢幕亮度與色彩視窗無法同步當下亮度、滑桿維持預設。原因包含工作目錄非 exe 目錄、<code>EnumDisplayMonitors</code> 回呼被 GC 回收、WMI/DDC 時機與發佈殘留舊檔等。修正：<code>App.xaml.cs</code> 設定 <code>Environment.CurrentDirectory = AppContext.BaseDirectory</code>；<code>MonitorDisplayHelper</code> 使用靜態 <code>MonitorEnumProcDelegate</code>；<code>DisplaySettingsWindow</code> 內 <code>TrySyncWmiBrightnessOnce()</code> 搭配 150ms 延遲再載入螢幕與目前值；發佈前清空輸出目錄並以 <code>build_info.txt</code> 驗證。詳見 <a href="#s7-12">§7.12</a>。</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.10</span></td>
+        <td>2026-03-05</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>LaunchApp 外部視窗自動置底：</strong>指定 exe 啟動或已在執行時，自動以多次延遲呼叫 <code>FindWindowByProcessName</code> + <code>PutExternalWindowBehind()</code>，將外部視窗推到主視窗底層，不再覆蓋 WebView。詳見 <a href="#s7-11">§7.11</a>。</li>
+                <li><strong>亮度滑桿立即同步：</strong>開啟「螢幕亮度與色彩」視窗後，在設定預設值後立即同步呼叫 <code>LoadCurrentValues()</code>（WMI），滑桿直接顯示當下亮度，不再短暫停留在 50。詳見 <a href="#s7-11">§7.11</a>。</li>
+                <li><strong>螢幕亮度與色彩：同步當下電腦亮度與即時套用。</strong>① 開啟視窗或切換螢幕時，從系統讀取目前亮度／對比並寫入滑桿（選「全部」時亮度先 WMI 再依序各螢幕 DDC/CI，對比依序各螢幕；<code>GetBrightness</code> 改為有 handle 即嘗試 DDC/CI 讀取）。② 拖動亮度／對比／Gamma 滑桿時，以約 250ms debounce 自動套用至螢幕，無需再按「套用」。詳見 <a href="#s7-10-sync">§7.10 七、同步當下電腦亮度與即時套用</a>。</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.9</span></td>
+        <td>2026-03-05</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>螢幕亮度設定修正：</strong>調整亮度時無作用、僅對比有變化的情況，原因為僅在 <code>GetMonitorBrightness</code> 成功時才以 DDC/CI 寫入（<code>SupportsBrightness</code>）。部分螢幕支援 <code>SetMonitorBrightness</code> 但讀取失敗。修正：<code>SetBrightness</code> 改為只要有 <code>PhysicalHandle</code> 即先嘗試 DDC/CI <code>SetMonitorBrightness</code>，失敗再 fallback WMI。詳見 <a href="#s7-10-brightness">§7.10 六、亮度 DDC/CI 設定邏輯修正</a>。</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.8</span></td>
+        <td>2026-03-02</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>螢幕亮度與色彩：</strong>書籤列新增「🖥️ 螢幕亮度與色彩」，開啟獨立視窗可調整亮度（0–100，步進 1）、對比（0–100，步進 1）、Gamma 整體（0.5–2.5，步進 0.05）與 Gamma R/G/B 分通道；支援「全部」或單一螢幕選擇，筆電以 WMI 備援亮度、Kiosk/外接以 DDC/CI（dxva2）與 Gamma Ramp（gdi32）套用。設定檔存於 exe 同目錄 <code>display_profiles.json</code>，可儲存／套用／刪除設定檔；「還原預設」一鍵設為 50/50/1.0 並套用。實作：<code>MonitorDisplayHelper.cs</code>（螢幕列舉、亮度/對比/Gamma API）、<code>DisplaySettingsWindow</code>（Loaded 延遲列舉與 null 防呆避免閃退）。</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.7</span></td>
+        <td>2026-03-02</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>隱藏時外部視窗同步全螢幕與去邊框：</strong>點選隱藏控制面板進入全螢幕時，若已同步過指定 exe（視窗控制 → 尋找視窗、同步位置），該外部視窗會一併調整為全螢幕並移除標題列與邊框；顯示面板還原時會還原外部視窗邊框並再次同步至主視窗矩形。實作：<code>HideControlPanel()</code> / <code>ShowControlPanel()</code> 動畫結束後延遲呼叫 <code>SyncExternalWindowNow(makeBorderless: true)</code> 與 <code>RestoreExternalWindowBorder()</code> + <code>SyncExternalWindowNow(false)</code>；<code>UEWindowManager</code> 新增 <code>_savedExternalWindowStyle</code> 與 <code>RestoreExternalWindowBorder()</code>。</li>
+                <li><strong>螢幕模擬自訂尺寸儲存與命名：</strong>螢幕模擬視窗支援將自訂寬高「儲存並命名」，寫入 exe 同目錄 <code>viewport_presets.json</code>，下次開啟可從下拉清單選用；可對使用者預設項目「刪除此預設」自清單與檔案移除。<code>ViewportPresetItem</code> 新增 <code>Name</code>、<code>IsUserPreset</code>；<code>ViewportSettingsWindow</code> 新增載入/儲存邏輯與按鈕。</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.6</span></td>
+        <td>2026-02-23</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>顯示設定的路徑（DefaultUrl）</strong>：啟動時無命令列網址時改為自 appsettings.json 讀取 DefaultUrl（支援本機 HTML 路徑轉 file://）；專案內 appsettings.json 設好路徑後發佈會一併複製；若仍見 localhost:9000 需確認執行發佈資料夾內 exe 且同目錄 appsettings.json 已正確設定</li>
+                <li><strong>主視窗拉到最上層</strong>：LaunchApp 啟動外部 exe 後，於約 1 秒與 3 秒時各執行一次 Activate + Topmost 將主視窗帶回最前；可選增加第三次延遲或 Win32 SetForegroundWindow</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-success">3.1.5</span></td>
+        <td>2026-02-06</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>浮動視窗停用穿透時視窗還原修正</strong>
+                    <ul>
+                        <li><strong>問題：</strong>點擊浮動視窗停用穿透後，若控制面板為隱藏狀態，<code>ShowControlPanel()</code> 會使用 <code>_saved*</code> 欄位（已被 <code>HideControlPanel()</code> 覆蓋為全螢幕值）還原視窗，導致 WebView 視窗無法正確還原</li>
+                        <li><strong>解決：</strong>在 <code>DisableRequested</code> 處理中，先將 <code>_passthroughSaved*</code> 欄位值複製到 <code>_saved*</code> 欄位，再呼叫 <code>ShowControlPanel()</code>，確保還原到正確的穿透前位置</li>
+                    </ul>
+                </li>
+                <li><strong>「視窗層級」按鈕導致外部視窗消失（看似最小化）修正</strong>
+                    <ul>
+                        <li><strong>問題：</strong>原先 <code>PutExternalWindowBehind()</code> 使用 <code>HWND_BOTTOM</code>，將外部視窗送到 Z-order 最底層（可能在桌面後方），導致視窗看似消失或最小化</li>
+                        <li><strong>解決：</strong>改為三步驟調整：① 主視窗設為 <code>HWND_TOPMOST</code>（帶到最前）→ ② 外部視窗設為 <code>HWND_NOTOPMOST</code> + <code>SWP_SHOWWINDOW</code>（確保可見）→ ③ 主視窗改回 <code>HWND_NOTOPMOST</code>（但 Z-order 仍在外部視窗之上）</li>
+                        <li><strong>效果：</strong>外部視窗維持可見，但在主視窗後方（主視窗蓋住外部視窗）</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-info">3.1.4</span></td>
+        <td>2026-02-06</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>穿透視窗還原修正：使用專用欄位避免被其他功能覆蓋</strong>
+                    <ul>
+                        <li><strong>問題：</strong>原先 <code>ShowPassthroughControlWindow()</code> 中的 <code>DisableRequested</code> 事件處理使用 <code>_savedLeft/_savedTop/_savedWidth/_savedHeight</code> 欄位，但這些欄位也被 <code>HideControlPanel()</code> 使用，導致若使用者啟用穿透後又隱藏控制面板，則 <code>_saved*</code> 欄位會被覆蓋為全螢幕位置，點擊浮動視窗停用穿透時無法還原至啟用穿透前的正確位置</li>
+                        <li><strong>解決方案：</strong>
+                            <ul>
+                                <li>新增專用欄位：<code>_passthroughSavedLeft</code>、<code>_passthroughSavedTop</code>、<code>_passthroughSavedWidth</code>、<code>_passthroughSavedHeight</code>、<code>_passthroughSavedWindowState</code></li>
+                                <li>新增 <code>RestoreWindowAfterPassthrough()</code> 方法：使用上述專用欄位還原視窗位置、大小與狀態</li>
+                                <li><code>EnablePassthroughButton_Click()</code> 與 <code>ToggleMousePassthrough()</code> 改為寫入專用欄位</li>
+                                <li><code>ShowPassthroughControlWindow()</code> 的 <code>DisableRequested</code> 改為呼叫 <code>RestoreWindowAfterPassthrough()</code></li>
+                            </ul>
+                        </li>
+                        <li><strong>效果：</strong>啟用穿透 → 隱藏控制面板 → 點擊浮動視窗停用穿透，視窗會正確還原至啟用穿透前的位置與大小</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td><span class="badge badge-info">3.1</span></td>
+        <td>2026-02-06</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>書籤列重構：移除「UE 視窗控制」，新增「視窗控制」與「滑鼠穿透」獨立書籤</strong>
+                    <ul>
+                        <li><strong>背景：</strong>原先「UE 視窗控制」書籤包含 UE 路徑輸入框、啟動 UE、透明模式、Debug 工具等功能，但這些功能在新增 <code>LaunchApp</code> 自動啟動後已不再需要手動操作。將「視窗控制」與「滑鼠穿透」拆分為獨立書籤，讓使用者能更精確地控制所需功能</li>
+                        <li><strong>XAML 變更（MainWindow.xaml）：</strong>
+                            <ul>
+                                <li>移除 <code>BookmarkUE</code> 按鈕（原「🎮 UE 視窗控制」）</li>
+                                <li>新增 <code>BookmarkWindowControl</code>（「🎮 視窗控制」）與 <code>BookmarkMousePassthrough</code>（「🖱️ 滑鼠穿透」）兩個書籤按鈕</li>
+                                <li>移除 <code>UEPanel</code>（含 <code>UEPathTextBox</code>、<code>StartUEButton</code>、<code>EnableTransparentModeButton</code>、<code>DebugUEButton</code>、<code>UEStatusText</code>）</li>
+                                <li>新增 <code>WindowControlPanel</code>：包含「🔍 尋找視窗」「📐 同步位置」「🔝 視窗層級」「🎯 焦點轉移」四個按鈕與 <code>WindowControlStatusText</code> 狀態文字</li>
+                                <li>新增 <code>MousePassthroughPanel</code>：包含「✅ 啟用滑鼠穿透」「❌ 停用滑鼠穿透」兩個按鈕與 <code>MousePassthroughStatusText</code> 狀態文字</li>
+                            </ul>
+                        </li>
+                        <li><strong>C# 變更（MainWindow.xaml.cs）：</strong>
+                            <ul>
+                                <li>更新 <code>SetBookmarkSelected()</code>：支援 <code>"windowcontrol"</code> 與 <code>"mousepassthrough"</code> 兩個新 key</li>
+                                <li>更新 <code>ShowPanelForBookmark()</code>：控制 <code>WindowControlPanel</code> 與 <code>MousePassthroughPanel</code> 的顯示/隱藏</li>
+                                <li>更新 <code>UpdatePanelHeightForBookmark()</code>：新面板高度設為 250px（較矮，因按鈕較少）</li>
+                                <li>新增 <code>BookmarkWindowControl_Click()</code>、<code>BookmarkMousePassthrough_Click()</code> 處理書籤點擊切換</li>
+                                <li>新增視窗控制事件處理方法（呼叫 <code>UEWindowManager</code> 對應方法）：
+                                    <ul>
+                                        <li><code>FindWindowButton_Click()</code> → <code>_ueWindowManager.FindUEWindow()</code></li>
+                                        <li><code>SyncPositionButton_Click()</code> → <code>_ueWindowManager.Enable()</code>（內部 <code>SyncUEWindowPosition()</code> 僅對齊位置與大小，使用 <code>HWND_NOTOPMOST</code>，不送到底層）</li>
+                                        <li><code>EnsureWindowOrderButton_Click()</code> → <code>_ueWindowManager.PutExternalWindowBehind()</code>（將已同步的外部視窗送到底層）</li>
+                                        <li><code>FocusUEButton_Click()</code> → <code>_ueWindowManager.FocusUEWindow()</code></li>
+                                    </ul>
+                                </li>
+                                <li>新增滑鼠穿透事件處理方法：
+                                    <ul>
+                                        <li><code>EnablePassthroughButton_Click()</code> → <code>_ueWindowManager.EnableMousePassthrough()</code></li>
+                                        <li><code>DisablePassthroughButton_Click()</code> → <code>_ueWindowManager.DisableMousePassthrough()</code></li>
+                                    </ul>
+                                </li>
+                                <li>移除舊方法：<code>StartUEButton_Click()</code>、<code>EnableTransparentModeButton_Click()</code>、<code>DisableTransparentModeButton_Click()</code>、<code>UETransparentMode_MouseMove()</code>、<code>DebugUEButton_Click()</code></li>
+                                <li>簡化 <code>UEWindowManager.StatusChanged</code> 事件處理：改為輸出到 Console，不再更新已移除的 <code>UEStatusText</code></li>
+                            </ul>
+                        </li>
+                        <li><strong>新書籤列順序：</strong>視窗控制 → 滑鼠穿透 → 麥克風控制 → 喇叭控制 → 攝像頭預覽 → 螢幕模擬 → 重新整理裝置</li>
+                    </ul>
+                </li>
+                <li><strong>防止誤導航到 DevTools inspector 頁面</strong>
+                    <ul>
+                        <li><strong>問題：</strong>在 WebView2 中按 F12 開啟 DevTools 後，若不慎點擊元素檢查，可能導致主視窗導航到 <code>devtools/inspector.html</code> 頁面（如 <code>http://localhost:9000/devtools/inspector.html?ws=...</code>），影響使用體驗</li>
+                        <li><strong>解決：</strong>在 <code>ConfigureWebView2()</code> 中訂閱 <code>NavigationStarting</code> 事件，新增 <code>CoreWebView2_NavigationStarting()</code> 方法，當 URL 包含 <code>/devtools/</code> 或 <code>devtools/inspector</code> 時，設定 <code>e.Cancel = true</code> 取消導航，並輸出 Console 訊息「🚫 已阻止導航到 DevTools 頁面」</li>
+                        <li><strong>效果：</strong>F12 開啟 DevTools 仍可正常使用（獨立視窗），但不會意外導航到 inspector 頁面</li>
+                    </ul>
+                </li>
+                <li><strong>外部應用程式同步關閉改進（<code>KillExternalApp()</code>）</strong>
+                    <ul>
+                        <li><strong>問題：</strong>原先使用 <code>Process.Kill()</code> 但未等待程序結束，可能導致主程式已退出但外部程式尚未完全終止</li>
+                        <li><strong>改進：</strong>
+                            <ul>
+                                <li><code>proc.Kill(true)</code>：參數 <code>true</code> 同時結束所有子程序（.NET 5+ 支援）</li>
+                                <li><code>proc.WaitForExit(5000)</code>：Kill 後最多等待 5 秒確認程序已完全結束，實現真正的同步關閉</li>
+                                <li>新增 Console 輸出「🔄 正在同步關閉外部應用程式 {name} ({count} 個程序)...」提示正在進行關閉操作</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>3.0</td>
+        <td>2026-02-04</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>Google 風格導航列與書籤列 UI 改版</strong>
+                    <ul>
+                        <li><strong>導航列（圖二）：</strong>改為與 Google/Chrome 類似的版面。左側為「後退」「前進」箭頭按鈕（依瀏覽紀錄自動啟用/停用）；刷新改為<strong>圓形圖示按鈕</strong>（僅 🔄 圖示、無「刷新」文字），灰底、hover 淺灰；網址列改為單一圓角輸入框，Enter 導航、取得焦點時藍框。已移除「網頁導航」GroupBox 與「前往」按鈕。</li>
+                        <li><strong>書籤列（圖三）：</strong>麥克風、喇叭、攝像頭、螢幕模擬、重新整理裝置改為<strong>書籤風格</strong>橫列（🎤 麥克風控制、🔊 喇叭控制、📷 攝像頭預覽、📐 螢幕模擬、🔄 重新整理裝置）。點選前三個可切換下方顯示的單一面板（三選一），選中書籤以藍底高亮；螢幕模擬與重新整理裝置為動作按鈕（開啟 Viewport 視窗／重新整理裝置並顯示短暫提示）。</li>
+                        <li><strong>程式：</strong>新增 <code>BackButton_Click</code>／<code>ForwardButton_Click</code>（WebView2 <code>GoBack</code>／<code>GoForward</code>）、<code>UpdateNavigationButtons</code>（於 <code>CoreWebView2_NavigationCompleted</code> 更新後退/前進狀態與網址列）；新增 <code>BookmarkMic_Click</code>／<code>BookmarkSpeaker_Click</code>／<code>BookmarkCamera_Click</code> 與 <code>SetBookmarkSelected</code> 切換面板顯示與書籤選中樣式。</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.9</td>
+        <td>2026-02-04</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>UI 優化與現代化設計</strong>
+                    <ul>
+                        <li><strong>新增網頁刷新功能</strong>
+                            <ul>
+                                <li><strong>原因：</strong>使用者在使用 Kiosk 時可能需要刷新網頁（例如網頁載入異常、需要重新載入內容），但原先只能透過重新導航網址來刷新，缺乏直觀的刷新按鈕。一般瀏覽器都有刷新按鈕和 F5 快捷鍵，Kiosk 應用也應該提供相同的使用者體驗。</li>
+                                <li><strong>方法：</strong>在網址列旁邊新增「🔄 刷新」按鈕（位於「前往」按鈕之前），點擊時呼叫 <code>WebView.CoreWebView2?.Reload()</code> 刷新當前網頁；同時支援 <kbd>F5</kbd> 快捷鍵，在 <code>Window_PreviewKeyDown</code> 事件中攔截 F5 按鍵並執行刷新，與一般瀏覽器行為一致。</li>
+                                <li><strong>為什麼這樣做：</strong>WebView2 的 <code>Reload()</code> 方法會重新載入當前頁面，保留 URL 和瀏覽歷史，比重新 <code>Navigate()</code> 更符合瀏覽器刷新的語義；F5 是 Windows 瀏覽器的標準刷新快捷鍵，提供與 Chrome/Edge 一致的使用體驗。</li>
+                            </ul>
+                        </li>
+                        <li><strong>改進硬體控制區域布局（修正攝像頭預覽被壓縮問題）</strong>
+                            <ul>
+                                <li><strong>原因：</strong>原先採用三列布局（麥克風、喇叭、攝像頭各佔 1/3 寬度），導致攝像頭預覽區域寬度不足，預覽畫面高度被壓縮到 200px，使用者看到的畫面變形、不清晰，且控制面板底部有明顯的空白區域被浪費，版面利用率低。</li>
+                                <li><strong>方法：</strong>改為<strong>兩列布局</strong>：左側固定寬度 380px，垂直排列麥克風和喇叭控制區（<code>StackPanel</code>）；右側為可伸縮寬度（<code>Width="*"</code>），顯示攝像頭預覽。攝像頭預覽高度從 200px 增加到 <strong>360px</strong>，預覽畫面更大、更清晰；邊框從 1px 增加到 2px 並加入 <code>CornerRadius="4"</code> 圓角，視覺更現代化；狀態文字字體從預設增加到 13px，更易閱讀。</li>
+                                <li><strong>為什麼這樣做：</strong>麥克風和喇叭控制項主要是下拉選單和滑桿，不需要太大空間，可以垂直堆疊；攝像頭預覽需要顯示使用者的畫面，應該盡可能大（360px 高度接近 480p 畫質的比例），讓使用者能清楚看到自己的臉部和表情，提升互動體驗。兩列布局充分利用控制面板的水平和垂直空間，避免浪費。</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+                <li><strong>發佈資料夾整理（改善部署體驗）</strong>
+                    <ul>
+                        <li><strong>原因：</strong>Foyer-Release 資料夾內有 270+ 個檔案，包含 13 個語言資源子資料夾（cs, de, es, fr, it, ja, ko, pl, pt-BR, ru, tr, zh-Hans, zh-Hant）、150+ 個 DLL 檔案、以及主程式 exe 全部混在根目錄，使用者很難快速找到主程式 <code>FoyerApp.exe</code>，部署和維護時容易混淆。</li>
+                        <li><strong>方法：</strong>
+                            <ul>
+                                <li>建立 <code>_Languages</code> 子資料夾，將 13 個語言資源資料夾移入（使用底線前綴讓資料夾排在檔案列表前方，但又不會比 exe 更優先）</li>
+                                <li>建立 <code>README.txt</code> 說明文件，記錄啟動方式、檔案說明、注意事項、版本資訊</li>
+                                <li>建立 <code>啟動 Foyer.bat</code> 快捷啟動批次檔（內含 <code>start "" "FoyerApp.exe"</code>），使用者可雙擊啟動</li>
+                                <li>提供 <code>OrganizeReleaseFolder.bat</code>（整理腳本）和 <code>RestoreReleaseFolder.bat</code>（還原腳本），方便自動化部署和還原</li>
+                            </ul>
+                        </li>
+                        <li><strong>為什麼這樣做：</strong>語言資源檔案是 .NET Runtime 的多語言支援檔案，僅在顯示非英文錯誤訊息或系統對話框時使用，一般不需要使用者直接存取，移到子資料夾可減少根目錄混亂；所有 DLL 檔案保留在根目錄是因為 .NET 執行檔會從執行檔所在目錄載入相依組件，移動 DLL 會導致程式無法啟動；整理後的資料夾結構清晰，使用者一眼就能看到 README 和啟動批次檔，降低使用門檻。</li>
+                    </ul>
+                </li>
+                <li><strong>開發環境同步更新</strong>
+                    <ul>
+                        <li><strong>原因：</strong>開發測試環境（<code>WebView control design</code> 資料夾）與正式發佈環境（<code>Foyer-Release</code> 資料夾）應保持一致，避免開發時使用舊版程式碼。</li>
+                        <li><strong>方法：</strong>所有 UI 和程式碼變更先在 <code>WebView control design</code> 資料夾完成並編譯測試，確認無誤後使用 <code>dotnet publish</code> 發佈，再將 publish 資料夾內容複製到 <code>Foyer-Release</code>，確保兩邊同步。</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.8</td>
+        <td>2026-02-03</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>修正部分機台無法正確獲取硬體裝置（麥克風、喇叭、攝像頭）</strong>
+                    <ul>
+                        <li><strong>原因：</strong>NAudio 的 COM（<code>MMDeviceEnumerator</code>）需在 STA 執行緒執行，原先以 <code>Task.Run</code> 在執行緒池列舉裝置時，部分機台會列舉失敗，導致無法選擇裝置、無法調整音量、麥克風無作用。</li>
+                        <li><strong>作法：</strong>
+                            <ul>
+                                <li><strong>麥克風／喇叭：</strong>列舉改為在呼叫端執行緒（UI/STA）執行，不再使用 <code>Task.Run</code>；若 <code>DeviceState.Active</code> 無裝置則再試 <code>DeviceState.All</code>；初始化失敗時不拋出例外，改為回傳空列表並記錄日誌；喇叭控制器改為延遲建立 <code>MMDeviceEnumerator</code>（<code>InitializeAsync</code> 內 try-catch），避免建構時 COM 失敗導致整個控制器無法使用。</li>
+                                <li><strong>攝像頭：</strong>除 DirectShow (DSHOW) 外，新增 Media Foundation (MSMF) 後端嘗試，部分機台僅支援 MSMF；列舉失敗時在 UI 顯示「未找到攝像頭（請檢查驅動或點擊「重新整理裝置」）」。</li>
+                                <li><strong>主視窗：</strong>若任一裝置數量為 0，於 2.5 秒後自動重試載入一次（部分機台驅動較晚就緒）；載入裝置時以 <code>Dispatcher.InvokeAsync</code> 更新 ComboBox，確保 UI 與 STA 一致；空列表時在控制台與狀態列提示使用者檢查驅動或點擊「重新整理裝置」。</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+                <li><strong>隱藏／顯示時還原視窗狀態（不自動最小化）</strong>
+                    <ul>
+                        <li><strong>原因：</strong>點選顯示後不希望視窗自動最小化，而應還原隱藏前的狀態。</li>
+                        <li><strong>作法：</strong>隱藏全螢幕前儲存 <code>WindowState</code>（<code>_savedWindowState</code>）；顯示時還原為該狀態：隱藏前為最大化 → 顯示時最大化，隱藏前為最小化 → 顯示時最小化，隱藏前為一般 → 顯示時一般。</li>
+                    </ul>
+                </li>
+                <li><strong>重新整理裝置：不強制點 OK</strong>
+                    <ul>
+                        <li><strong>原因：</strong>點選「重新整理裝置」後跳出 MessageBox 強制點 OK 才能繼續。</li>
+                        <li><strong>作法：</strong>改為在控制台旁顯示 <code>RefreshStatusText</code> 文字「裝置已重新整理」，約 2.5 秒後自動隱藏；失敗時同樣顯示短暫提示後自動消失，兩者皆可不點選 OK。</li>
+                    </ul>
+                </li>
+                <li><strong>網頁（localhost:9000）麥克風音量顯示 0 的修正</strong>
+                    <ul>
+                        <li><strong>原因：</strong>網頁透過 <code>window.csharp.getMicVolume()</code> 呼叫 C# bridge 取得麥克風音量時，<code>GetMicrophoneVolume</code> 在執行緒池執行，NAudio COM 需在 STA 執行緒存取，導致回傳 0；桌面端點選測試有聲音，但網頁聲音調節仍顯示 0。</li>
+                        <li><strong>作法：</strong>JavaScriptBridge 建構時傳入 <code>Application.Current.Dispatcher</code>；<code>GetMicrophoneVolume</code>、<code>SetMicrophoneVolume</code>、<code>GetAvailableMicrophones</code>、<code>SetMicrophone</code> 改為在 UI 線程執行（<code>Dispatcher.InvokeAsync</code>），網頁即可正確取得／設定麥克風音量。</li>
+                    </ul>
+                </li>
+                <li><strong>點選重新整理裝置後約 2 秒程式閃退</strong>
+                    <ul>
+                        <li><strong>原因：</strong>顯示「裝置已重新整理」後以 <code>DispatcherTimer</code> 約 2.5 秒隱藏提示；計時器觸發時若視窗已關閉或控制項已釋放，存取 <code>RefreshStatusText</code> 會拋出例外導致程式閃退。</li>
+                        <li><strong>作法：</strong>抽出 <code>ShowRefreshStatus</code> 方法，計時器 Tick 回調內先解除 <code>Tick</code> 並 <code>Stop()</code>，再以 try-catch 包住並檢查 <code>RefreshStatusText != null</code> 與 <code>IsLoaded</code> 後才設定 <code>Visibility</code>，避免未處理例外造成閃退。</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.7</td>
+        <td>2026-02-03</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>修正點選關閉按鈕後程式仍執行、無法關閉</strong>
+                    <ul>
+                        <li><strong>原因：</strong>在 <code>OnClosed</code> 中呼叫攝像頭 <code>Dispose()</code>（內部會 <code>StopCameraAsync().Wait()</code>）與 WebView2 的 <code>Dispose()</code> 會阻塞 UI 線程，導致關閉流程卡住。</li>
+                        <li><strong>作法：</strong>關閉按鈕直接執行 <code>Hide()</code>、<code>Shutdown()</code>、<code>Environment.Exit(0)</code>；<code>OnClosed</code> 僅釋放計時器，不再釋放攝像頭或 WebView2。</li>
+                    </ul>
+                </li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.6</td>
+        <td>2026-02-02</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li><strong>螢幕模擬（Viewport）改為按鈕 + 獨立視窗</strong>
+                    <ul>
+                        <li><strong>原因：</strong>原先在控制面板內放置 Viewport 設定區塊會壓縮攝像頭預覽區域，版面擁擠。</li>
+                        <li><strong>作法：</strong>將 Viewport 改為網址列旁的「📐 螢幕模擬」按鈕，點擊後開啟獨立視窗 <code>ViewportSettingsWindow</code> 進行螢幕尺寸模擬（CDP <code>Emulation.setDeviceMetricsOverride</code>），不佔控制面板空間，攝像頭顯示不再被壓縮。</li>
+                    </ul>
+                </li>
+                <li><strong>關閉主視窗時釋放 WebView2、避免 exe 被鎖住</strong>（後續於 v2.7 改為關閉按鈕直接 <code>Exit(0)</code>，避免 <code>OnClosed</code> 內 Dispose 卡住）</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.5</td>
+        <td>2026-01-30</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>修正全螢幕時無法與網頁互動：Popup 改為僅按鈕大小（Custom 定位），不擋住點擊/鍵盤</li>
+                <li>WebView 外層 Border 改為極低不透明度（#01000000），避免透明導致輸入穿透</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.4</td>
+        <td>2026-01-29</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>隱藏時自動進入真正全螢幕（覆蓋工作列，無底部條）</li>
+                <li>浮動按鈕改為 Popup 覆蓋顯示</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.3</td>
+        <td>2026-01-28</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>右下角浮動按鈕（淺色、低調），Kiosk 無鍵盤時可點擊顯示控制面板</li>
+                <li>隱藏面板時視窗保持最上層（Topmost），避免點擊切換到其他 app</li>
+                <li>隱藏時若視窗被縮小會自動還原</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.2</td>
+        <td>2026-01-27</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>移除隱藏時的按鈕條，完全無視覺干擾</li>
+                <li>改用 <kbd>Escape</kbd> 鍵或滑鼠移到頂部來顯示控制面板</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.1</td>
+        <td>2026-01-26</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>隱藏控制面板時，標題列同步隱藏</li>
+                <li>優化技術文件檔案結構呈現（表格+關係圖）</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>2.0</td>
+        <td>2026-01-25</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>改用 OpenCV 開啟攝像頭（取代 WebView2 + getUserMedia）</li>
+                <li>加入透明視窗支援（讓 UE Avatar 透出）</li>
+                <li>移除視窗邊框，加入自訂標題列</li>
+                <li>加入攝像頭鏡像功能</li>
+                <li>簡化隱藏/顯示按鈕樣式</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>1.5</td>
+        <td>2026-01-22</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>加入 OpenCV 測試視窗</li>
+                <li>加入攝像頭開啟/關閉按鈕</li>
+                <li>加大攝像頭預覽區域</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <td>1.0</td>
+        <td>2026-01-20</td>
+        <td>
+            <ul style="margin:0;padding-left:20px">
+                <li>初始版本</li>
+                <li>WebView2 整合</li>
+                <li>麥克風/喇叭/攝像頭控制</li>
+                <li>可隱藏控制面板</li>
+            </ul>
+        </td>
+    </tr>
+</table>
+
+<h3 id="section11-table">11.2 日期與事件統整表</h3>
+<p>以下依<strong>日期</strong>彙整「當天做了什麼」，方便快速查閱。</p>
+<table>
+    <tr><th>日期</th><th>做的事件（摘要）</th></tr>
+    <tr><td>2026-03-09</td><td>
+        <strong>發佈 exe 無法同步螢幕亮度之修正（v3.1.11）：</strong>
+        <p>以 <code>dotnet publish</code> 產生的 exe 執行時，「螢幕亮度與色彩」視窗無法同步當下亮度，滑桿維持預設 50。可能原因：工作目錄非 exe 所在目錄、<code>EnumDisplayMonitors</code> 回呼委派被 GC 回收、WMI/DDC 在發佈環境時機不同、發佈資料夾殘留舊檔。修正包含：<code>App.xaml.cs</code> 啟動時設定 <code>Environment.CurrentDirectory = AppContext.BaseDirectory</code>；<code>MonitorDisplayHelper.EnumerateMonitors</code> 使用靜態 <code>MonitorEnumProcDelegate</code> 避免回呼被回收；<code>DisplaySettingsWindow</code> 內 <code>TrySyncWmiBrightnessOnce()</code> 搭配 150ms <code>DispatcherTimer</code> 後再執行 <code>LoadMonitors()</code> 與 <code>LoadCurrentValues()</code>；發佈前清空輸出目錄、發佈後以 <code>build_info.txt</code> 驗證建置時間。詳見 <a href="#s7-12">§7.12</a>。</p>
+    </td></tr>
+    <tr><td>2026-03-05</td><td>
+        <strong>同步當下電腦亮度與即時套用（v3.1.10）：</strong>
+        <p>① 開啟螢幕亮度與色彩視窗或切換「全部／單一螢幕」時，從系統讀取目前亮度與對比並更新滑桿（選「全部」時亮度先試 WMI，無值再依序各螢幕 DDC/CI；對比依序各螢幕 <code>GetContrast</code>）。<code>GetBrightness</code> 改為有 <code>PhysicalHandle</code> 即嘗試 DDC/CI 讀取，與 Set 一致。② 拖動亮度／對比／Gamma 滑桿時，以約 250ms debounce 自動呼叫 <code>ApplyCurrentValues()</code>，即時寫入螢幕，無需再按「套用」。詳見 <a href="#s7-10-sync">§7.10 七</a>。</p>
+        <strong>螢幕亮度 DDC/CI 設定邏輯修正（v3.1.9）：</strong>
+        <p>使用者反映調整亮度時無作用、僅對比看得出變化。原因：列舉時以 <code>GetMonitorBrightness</code> 是否成功設定 <code>SupportsBrightness</code>，僅在為 true 時才以 <code>SetMonitorBrightness</code> 寫入；部分螢幕支援 Set 但 Get 失敗，程式改走 WMI，桌機／外接螢幕下 WMI 多無效。</p>
+        <p><strong>修正：</strong><code>MonitorDisplayHelper.SetBrightness</code> 改為只要該螢幕有 <code>PhysicalHandle</code> 即先嘗試 DDC/CI <code>SetMonitorBrightness</code>，不再檢查 <code>SupportsBrightness</code>；失敗再 fallback 至 WMI。選「全部」時仍先 WMI 再逐台 DDC/CI，外接螢幕有 handle 即會嘗試寫入亮度。詳見 <a href="#s7-10-brightness">§7.10 六</a>。</p>
+    </td></tr>
+    <tr><td>2026-03-02</td><td>
+        <strong>隱藏時外部視窗同步全螢幕與去邊框：</strong>
+        <p>當使用者已透過「視窗控制」完成「尋找視窗」與「同步位置」後，若點選隱藏控制面板（▲ 或 F11 進入全螢幕），主視窗會變為全螢幕，但原先已同步的指定 exe（如 Chrome、UE）未一併調整，導致該視窗仍保留邊框且未覆蓋全螢幕，體感不一致。</p>
+        <p><strong>解決方式：</strong></p>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li>在 <code>HideControlPanel()</code> 動畫結束、主視窗已設為全螢幕（<code>Left=0, Top=0, Width=PrimaryScreenWidth, Height=PrimaryScreenHeight</code>）後，以 <code>Dispatcher.InvokeAsync</code> 延遲約 150ms 呼叫 <code>_ueWindowManager.SyncExternalWindowNow(makeBorderless: true)</code>，使外部視窗位置與大小與主視窗一致（全螢幕），並移除其標題列與邊框（<code>WS_CAPTION</code>、<code>WS_THICKFRAME</code>），全螢幕時無邊框。</li>
+            <li>在 <code>UEWindowManager</code> 中，<code>MakeExternalWindowBorderless()</code> 會先儲存外部視窗原始 style 至 <code>_savedExternalWindowStyle</code>。</li>
+            <li>在 <code>ShowControlPanel()</code> 動畫結束、主視窗已還原位置與大小後，延遲約 100ms 呼叫 <code>RestoreExternalWindowBorder()</code> 還原外部視窗邊框，再呼叫 <code>SyncExternalWindowNow(false)</code> 將外部視窗同步至目前主視窗的矩形，使顯示面板後主程式與指定 exe 再次對齊。</li>
+        </ul>
+        <p><strong>相關程式：</strong><code>UEWindowManager.RestoreExternalWindowBorder()</code>（新增）、<code>SyncExternalWindowNow(bool makeBorderless)</code>、<code>MakeExternalWindowBorderless()</code>（儲存原始 style）；<code>MainWindow.HideControlPanel()</code> / <code>ShowControlPanel()</code> 動畫完成後的延遲呼叫。</p>
+        <strong>螢幕模擬自訂尺寸儲存與命名：</strong>
+        <p>「📐 螢幕模擬」視窗原先僅提供固定預設（實際大小、1920×1080、2K、4K、8K）與一次性的「自訂」寬高輸入，無法將使用者自訂的尺寸儲存並於下次選用；且介面僅有大小欄位、無名稱欄位，儲存按鈕易與輸入區重疊被遮住。</p>
+        <p><strong>新增功能與介面調整：</strong></p>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>介面：</strong>選擇「自訂...」時顯示兩列——第一列為<strong>寬</strong>、<strong>高</strong>輸入框；第二列為<strong>名稱</strong>輸入框與「<strong>儲存並命名</strong>」按鈕（名稱與按鈕同一列分欄，按鈕不被遮住）。選中使用者預設時，於獨立一列顯示「刪除此預設」按鈕。</li>
+            <li><strong>儲存並命名：</strong>填寫寬、高與名稱後點擊「儲存並命名」，若名稱為空則提示請輸入名稱；否則寫入 exe 同目錄 <code>viewport_presets.json</code> 並加入下拉清單，下次開啟可選用。</li>
+            <li><strong>刪除此預設：</strong>選中清單中的使用者自訂項目時顯示「刪除此預設」，確認後自清單與 <code>viewport_presets.json</code> 移除。</li>
+            <li><strong>檔案格式：</strong><code>viewport_presets.json</code> 結構為 <code>{"Presets":[{"Name":"名稱","Width":寬,"Height":高},...]}</code>，與 exe 同目錄。</li>
+        </ul>
+        <p><strong>相關程式：</strong><code>ViewportSettingsWindow</code>：<code>ViewportNameTextBox</code>（名稱欄位）、<code>ViewportNameAndSaveRow</code> / <code>ViewportDeleteRow</code>（獨立列避免遮住）；<code>SavePresetButton_Click()</code> 改為讀取 <code>ViewportNameTextBox.Text</code>，名稱為空時提示。</p>
+        <strong>螢幕亮度與色彩（v3.1.8）：</strong>
+        <p>書籤列新增「🖥️ 螢幕亮度與色彩」，點擊開啟 <code>DisplaySettingsWindow</code>。可選「全部」或單一螢幕；調整亮度（0–100，步進 1）、對比（0–100，步進 1）、Gamma 整體（0.5–2.5，拖動時同步 R/G/B）與 Gamma R / G / B 分通道（0.5–2.5，步進 0.05）；「套用目前設定」寫入螢幕，「還原預設」設為 50/50/1.0 並套用。設定檔可儲存／套用／刪除，存於 exe 同目錄 <code>display_profiles.json</code>（含 Name, Brightness, Contrast, Gamma, GammaR, GammaG, GammaB）。</p>
+        <p><strong>實作要點：</strong><code>MonitorDisplayHelper</code> 以 <code>EnumDisplayMonitors</code> + dxva2（<code>GetPhysicalMonitorsFromHMONITOR</code>、<code>SetMonitorBrightness</code> / <code>SetMonitorContrast</code>）與 WMI（<code>WmiMonitorBrightnessMethods</code>）處理亮度、以 gdi32 <code>SetDeviceGammaRamp</code> 處理 Gamma；<code>DisplaySettingsWindow</code> 於 Loaded 先顯示「全部」與預設值，再以 <code>Dispatcher.BeginInvoke</code> 非同步列舉螢幕與讀取目前值，滑桿 ValueChanged 加 <code>IsLoaded</code> 與 null 檢查避免建構期 NullReferenceException。詳見 <a href="#s7-10">§7.10 螢幕亮度與色彩</a>。</p>
+    </td></tr>
+    <tr><td>2026-02-06</td><td>
+        <strong>書籤列重構（v3.1）：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>移除「UE 視窗控制」書籤：</strong>刪除 <code>BookmarkUE</code> 按鈕、<code>UEPanel</code>（含 UE 路徑輸入框、啟動 UE、透明模式、Debug 工具按鈕、狀態文字）</li>
+            <li><strong>新增「視窗控制」書籤（<code>BookmarkWindowControl</code>）：</strong>點擊顯示 <code>WindowControlPanel</code>，包含四個按鈕：
+                <ul>
+                    <li>「🔍 尋找視窗」→ <code>FindWindowButton_Click()</code> → 優先以 <code>_launchedExternalProcessName</code> 搜尋，否則搜尋 UE 視窗</li>
+                    <li>「📐 同步位置」→ <code>SyncPositionButton_Click()</code> → <code>_ueWindowManager.Enable()</code>（<code>SyncUEWindowPosition()</code> 僅對齊位置與大小，<code>HWND_NOTOPMOST</code>，視窗維持可見）</li>
+                    <li>「🔝 視窗層級」→ <code>EnsureWindowOrderButton_Click()</code> → <code>_ueWindowManager.PutExternalWindowBehind()</code>（將外部視窗送到底層）</li>
+                    <li>「🎯 焦點轉移」→ <code>FocusUEButton_Click()</code> → <code>_ueWindowManager.FocusUEWindow()</code></li>
+                </ul>
+            </li>
+            <li><strong>新增「滑鼠穿透」書籤（<code>BookmarkMousePassthrough</code>）：</strong>點擊顯示 <code>MousePassthroughPanel</code>，包含兩個按鈕：
+                <ul>
+                    <li>「✅ 啟用滑鼠穿透」→ <code>EnablePassthroughButton_Click()</code> → <code>_ueWindowManager.EnableMousePassthrough()</code></li>
+                    <li>「❌ 停用滑鼠穿透」→ <code>DisablePassthroughButton_Click()</code> → <code>_ueWindowManager.DisableMousePassthrough()</code></li>
+                </ul>
+            </li>
+            <li><strong>更新方法：</strong><code>SetBookmarkSelected()</code>、<code>ShowPanelForBookmark()</code>、<code>UpdatePanelHeightForBookmark()</code> 支援新書籤 key</li>
+            <li><strong>移除舊方法：</strong><code>StartUEButton_Click()</code>、<code>EnableTransparentModeButton_Click()</code>、<code>DisableTransparentModeButton_Click()</code>、<code>DebugUEButton_Click()</code> 等</li>
+        </ul>
+        <strong>滑鼠穿透與視窗搜尋改進（v3.1.1）：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>新增快捷鍵 Ctrl+Shift+P：</strong>切換滑鼠穿透開/關（解決啟用穿透後無法點擊按鈕停用的問題）
+                <ul>
+                    <li>新增 <code>ToggleMousePassthrough()</code> 方法</li>
+                    <li>新增 <code>IsMousePassthroughEnabled</code> 公開屬性於 <code>UEWindowManager</code></li>
+                </ul>
+            </li>
+            <li><strong>新增滑鼠穿透控制浮動視窗（Kiosk 無鍵盤適用）：</strong>
+                <ul>
+                    <li>新增 <code>PassthroughControlWindow.xaml/.cs</code> - 獨立小視窗，不受主視窗穿透影響</li>
+                    <li>啟用穿透時自動顯示於螢幕右下角</li>
+                    <li>點擊浮動視窗即可停用穿透</li>
+                    <li>新增 <code>ShowPassthroughControlWindow()</code>、<code>ClosePassthroughControlWindow()</code> 方法</li>
+                </ul>
+            </li>
+            <li><strong>移除 F12 Debug 切換：</strong>避免與 WebView2 DevTools 快捷鍵衝突，刪除 <code>Window_UEDebugKeyDown()</code> 與 <code>Window_PreviewKeyDown</code> 中的 F12 處理</li>
+            <li><strong>依程序名稱搜尋視窗：</strong>新增 <code>FindWindowByProcessName(string processName)</code>：
+                <ul>
+                    <li>使用 <code>GetWindowThreadProcessId()</code> 取得視窗程序 ID</li>
+                    <li>列舉所有可見視窗，比對程序 ID 以找到主視窗</li>
+                    <li>「尋找視窗」按鈕優先以 <code>_launchedExternalProcessName</code>（LaunchApp 設定的程序名稱）搜尋</li>
+                </ul>
+            </li>
+        </ul>
+        <strong>同步位置與視窗層級修正（v3.1.3）：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>「同步位置」行為：</strong><code>SyncUEWindowPosition()</code> 改為取得 WPF 視窗實際位置與大小（<code>GetWindowRect(_wpfWindowHandle)</code>），將外部視窗移動並縮放至相同位置與大小；<strong>改為使用 <code>HWND_NOTOPMOST</code> 取代 <code>HWND_BOTTOM</code></strong>，故<strong>僅對齊、不送到底層</strong>，視窗維持可見（不會看似最小化或消失）。<code>SWP_SHOWWINDOW</code> 確保視窗顯示；Console 輸出同步後位置與大小供除錯。</li>
+            <li><strong>「視窗層級」按鈕：</strong>改為實際呼叫 <code>UEWindowManager.PutExternalWindowBehind()</code>，以 <code>SetWindowPos(_ueWindowHandle, HWND_BOTTOM, ...)</code> 將已同步的外部視窗送到底層；需先「尋找視窗」並「同步位置」後使用。若需讓主程式蓋住外部視窗（例如 UE 從透明區透出），可先同步再按視窗層級。</li>
+        </ul>
+        <strong>其他改進：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>防止誤導航到 DevTools：</strong>新增 <code>CoreWebView2_NavigationStarting()</code>，當 URL 含 <code>/devtools/</code> 時取消導航</li>
+            <li><strong>同步關閉改進：</strong><code>KillExternalApp()</code> 改用 <code>proc.Kill(true)</code>（含子程序）+ <code>WaitForExit(5000)</code>（等待確認）</li>
+        </ul>
+        <strong>浮動視窗停用時還原主視窗與顯示控制面板（2026-02-06）：</strong>
+        <p><strong>問題現象：</strong>啟用滑鼠穿透後，主視窗（WebView）可能被縮小或位移；點擊右下角浮動視窗「點擊此處停用」後，主視窗未還原至啟用穿透前的位置與大小，且若控制面板為隱藏狀態時未自動顯示書籤列與控制區塊。</p>
+        <p><strong>相關欄位（MainWindow）：</strong></p>
+        <table>
+            <tr><th style="width:40%">欄位</th><th>說明</th></tr>
+            <tr><td><code>private double _savedLeft, _savedTop, _savedWidth, _savedHeight</code></td><td>全螢幕還原用：在 <code>Loaded</code>、<code>HideControlPanel()</code> 動畫結束時寫入，供 <code>ShowControlPanel()</code> 還原視窗位置與大小。<strong>注意：此欄位會被 <code>HideControlPanel()</code> 覆蓋為全螢幕值。</strong></td></tr>
+            <tr><td><code>private double _passthroughSavedLeft, _passthroughSavedTop, _passthroughSavedWidth, _passthroughSavedHeight</code></td><td><strong>穿透專用還原欄位（v3.1.4 新增）：</strong>在啟用滑鼠穿透前寫入，供 <code>RestoreWindowAfterPassthrough()</code> 還原視窗。與 <code>_saved*</code> 欄位分離，避免被 <code>HideControlPanel()</code> 覆蓋。</td></tr>
+            <tr><td><code>private WindowState _passthroughSavedWindowState</code></td><td><strong>穿透專用視窗狀態欄位（v3.1.4 新增）：</strong>在啟用穿透前寫入，供還原時使用。</td></tr>
+            <tr><td><code>private bool _isPanelVisible</code></td><td>控制面板是否顯示。隱藏面板時為 <code>false</code>。浮動視窗 <code>DisableRequested</code> 中若為 <code>false</code> 則一併呼叫 <code>ShowControlPanel()</code>。</td></tr>
+        </table>
+        <p><strong>相關方法與呼叫時機：</strong></p>
+        <table>
+            <tr><th style="width:38%">方法</th><th>說明與修改內容</th></tr>
+            <tr><td><code>private void EnablePassthroughButton_Click(object sender, RoutedEventArgs e)</code></td><td>滑鼠穿透書籤內「✅ 啟用滑鼠穿透」按鈕。<strong>v3.1.4 修改：</strong>改用專用欄位 <code>_passthroughSavedLeft = Left; _passthroughSavedTop = Top;</code> 等，避免與 <code>HideControlPanel()</code> 使用的 <code>_saved*</code> 欄位衝突。</td></tr>
+            <tr><td><code>private void ToggleMousePassthrough()</code></td><td>快捷鍵 Ctrl+Shift+P 切換穿透。在 <code>else</code> 分支（即將啟用穿透）中，改用專用欄位 <code>_passthroughSaved*</code> 儲存視窗狀態，並呼叫 <code>RestoreWindowAfterPassthrough()</code> 還原。</td></tr>
+            <tr><td><code>private void RestoreWindowAfterPassthrough()</code></td><td><strong>v3.1.4 新增：</strong>使用專用欄位 <code>_passthroughSavedLeft/Top/Width/Height</code> 與 <code>_passthroughSavedWindowState</code> 還原視窗位置、大小與狀態。Console 輸出「📐 [穿透] 還原視窗位置」。</td></tr>
+            <tr><td><code>private void ShowPassthroughControlWindow()</code></td><td>建立並顯示 <code>PassthroughControlWindow</code>，並訂閱其 <code>DisableRequested</code> 事件。<strong>v3.1.4 修改：</strong><code>DisableRequested</code> 改為呼叫 <code>RestoreWindowAfterPassthrough()</code>（取代直接使用 <code>_saved*</code> 欄位），接著 <code>Topmost = false</code>、<code>DisableMousePassthrough()</code>、<code>ClosePassthroughControlWindow()</code>、若 <code>!_isPanelVisible</code> 則 <code>ShowControlPanel()</code>。</td></tr>
+            <tr><td><code>private void ShowControlPanel()</code></td><td>顯示控制面板（下滑動畫）、標題列，並還原視窗 <code>Left, Top, Width, Height, WindowState</code>（使用 <code>_saved*</code>）、關閉浮動按鈕 Popup、<code>Topmost = false</code>。由浮動視窗 <code>DisableRequested</code> 在面板為隱藏時呼叫。</td></tr>
+            <tr><td><code>private void ClosePassthroughControlWindow()</code></td><td>關閉並清空 <code>_passthroughControlWindow</code>。在 <code>DisableRequested</code> 內於還原視窗與停用穿透之後呼叫。</td></tr>
+        </table>
+        <p><strong>浮動視窗事件：</strong><code>PassthroughControlWindow</code> 於 <code>Border_MouseLeftButtonDown</code> 時觸發 <code>DisableRequested?.Invoke(this, EventArgs.Empty)</code> 並 <code>Close()</code>。MainWindow 在 <code>ShowPassthroughControlWindow()</code> 中訂閱此事件，故使用者點擊「點擊此處停用」時會執行上述還原 → 停用穿透 → 關閉浮動視窗 → 視情況顯示控制面板。</p>
+        <p><strong>流程摘要：</strong>① 使用者點「啟用滑鼠穿透」或按 Ctrl+Shift+P 啟用 → 先儲存主視窗 <code>Left, Top, Width, Height, WindowState</code>，再啟用穿透並顯示浮動視窗。② 使用者點擊浮動視窗 → <code>DisableRequested</code> 觸發 → <code>Dispatcher.InvokeAsync</code> 內還原主視窗位置與大小與狀態、停用穿透、關閉浮動視窗、若面板隱藏則 <code>ShowControlPanel()</code>，使 WebView 視窗再次出現在原本位置且必要時顯示控制面板。</p>
+        <strong>穿透視窗還原修正 - 使用專用欄位（v3.1.4）：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>問題：</strong>原先 <code>DisableRequested</code> 使用 <code>_savedLeft/_savedTop/...</code> 欄位還原視窗，但這些欄位也被 <code>HideControlPanel()</code> 覆蓋為全螢幕位置，導致啟用穿透後若隱藏控制面板再點擊浮動視窗，視窗無法還原至正確位置</li>
+            <li><strong>解決：</strong>
+                <ul>
+                    <li>新增專用欄位：<code>_passthroughSavedLeft</code>、<code>_passthroughSavedTop</code>、<code>_passthroughSavedWidth</code>、<code>_passthroughSavedHeight</code>、<code>_passthroughSavedWindowState</code></li>
+                    <li>新增 <code>RestoreWindowAfterPassthrough()</code> 方法：使用專用欄位還原視窗</li>
+                    <li><code>ShowPassthroughControlWindow()</code> 的 <code>DisableRequested</code> 改為呼叫 <code>RestoreWindowAfterPassthrough()</code> 取代直接使用 <code>_saved*</code> 欄位</li>
+                </ul>
+            </li>
+        </ul>
+        <strong>v3.1.5 修正：</strong>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>浮動視窗還原時先複製欄位：</strong><code>DisableRequested</code> 處理改為先將 <code>_passthroughSaved*</code> 複製到 <code>_saved*</code>，再呼叫 <code>ShowControlPanel()</code>，確保面板隱藏時也能還原到正確位置</li>
+            <li><strong>「視窗層級」導致外部視窗消失修正：</strong><code>PutExternalWindowBehind()</code> 改為三步驟（主視窗 TOPMOST → 外部視窗 NOTOPMOST+SHOWWINDOW → 主視窗 NOTOPMOST），外部視窗維持可見但在主視窗後方</li>
+        </ul>
+    </td></tr>
+    <tr><td>2026-02-23</td><td>
+        <strong>顯示設定的路徑（DefaultUrl）：</strong> 程式啟動時若未帶網址參數，改為自 exe 同目錄的 <code>appsettings.json</code> 讀取 <code>AppSettings.DefaultUrl</code>；若為本機 HTML 路徑則轉成 file:// 後載入。專案內 <code>appsettings.json</code> 已可設定預設路徑（如 <code>C:\\Users\\...\\bg-transparent.html</code>），發佈時會一併複製到輸出目錄。若仍顯示 localhost:9000，請確認執行的是發佈資料夾內的 exe 且同目錄 <code>appsettings.json</code> 中 DefaultUrl 已正確設定（JSON 反斜線為 <code>\\</code>）。<br>
+        <strong>主視窗拉到最上層：</strong> LaunchApp 啟動外部 exe 後，主程式改為在約 1 秒與約 3 秒時各執行一次 Activate + Topmost 切換，將主視窗帶回最前；若仍被蓋住可再加第三次延遲或改用 Win32 SetForegroundWindow。
+    </td></tr>
+    <tr><td>2026-02-22</td><td>
+        <strong>F11 全螢幕切換：</strong>
+        <p>除原本點擊控制面板底部「▲」隱藏按鈕可進入全螢幕（自動隱藏 control panel）外，新增 <kbd>F11</kbd> 快捷鍵，行為與 Escape 相同，可切換全螢幕／顯示控制面板。</p>
+        <p><strong>程式修正位置（MainWindow.xaml.cs）：</strong></p>
+        <ul style="margin:4px 0;padding-left:20px">
+            <li><strong>方法：</strong><code>private void Window_PreviewKeyDown(object sender, KeyEventArgs e)</code> — 主視窗的鍵盤預覽事件，已訂閱於 XAML 或建構/載入時。</li>
+            <li><strong>新增分支：</strong>在 <code>e.Key == Key.F11</code> 時，若 <code>_isPanelVisible == true</code> 則呼叫 <code>HideControlPanel()</code>（隱藏控制面板、標題列，進入全螢幕並顯示左下角 ▼ 浮動按鈕）；若 <code>_isPanelVisible == false</code> 則呼叫 <code>ShowControlPanel()</code>（還原視窗、顯示控制面板與標題列）。處理後設定 <code>e.Handled = true</code> 避免事件繼續傳遞。</li>
+            <li><strong>註解更新：</strong>方法摘要改為「Escape / F11 顯示/隱藏控制面板（全螢幕），F5 刷新，Ctrl+Shift+P 切換滑鼠穿透」。</li>
+        </ul>
+        <p><strong>行為摘要：</strong>按 F11 → 與點擊 ▲ 相同，進入全螢幕（隱藏 control panel）；再按 F11 → 顯示 control panel 並還原視窗。與 Escape 鍵一致，提供鍵盤使用者另一種全螢幕切換方式。</p>
+        <strong>未選書籤時也顯示隱藏按鈕（▲）：</strong>
+        <p>當未點選任何書籤（無內容區塊顯示）時，底部「▲」隱藏按鈕仍應可見、不需捲動即可點擊。修正方式：<code>MainWindow.xaml.cs</code> 的 <code>UpdatePanelHeightForBookmark(string? key)</code> 中，當 <code>key == null</code> 時，將控制面板高度由 <code>200</code> 改為 <code>260</code>，使標題列、導航列、書籤列與底部切換按鈕區（含 ▲）皆在可見範圍內，無需捲動即可使用隱藏按鈕。</p>
+    </td></tr>
+    <tr><td>2026-02-05</td><td>
+        <strong>書籤／面板：</strong>UE 與麥克風／喇叭／攝像頭改為書籤切換；點同一書籤再點可關閉區塊；未選不顯示內容；高度依書籤自動（未選約 200px、攝像頭約 560px）；隱藏 GridSplitter。<br>
+        <strong>LaunchApp、視窗層級、指定網址／本機 HTML：</strong>詳見 §5.4（自動啟動／同步關閉、主視窗帶回最前、命令列與網址列 URL／本機 HTML 方法）。<br>
+        <strong>專案：</strong><code>appsettings.json</code> 隨建置複製至輸出目錄。
+    </td></tr>
+    <tr><td>2026-02-04</td><td>Google 風格導航列與書籤列 UI 改版（v3.0）；網頁刷新、硬體區域布局優化與發佈資料夾整理（v2.9）；<strong>點選「重新整理裝置」後程式閃退</strong>修正（計時器與 UI 更新防護）；<strong>啟用透明模式後網頁無法點選</strong>改為僅對齊 UE 視窗、不強制置頂與滑鼠穿透，網頁與 F12 可正常操作。</td></tr>
+    <tr><td>2026-02-03</td><td>部分機台硬體裝置無法正確獲取之修正（v2.8）；隱藏/顯示時還原視窗狀態、重新整理裝置不強制 OK、網頁麥克風音量顯示 0 修正、點選重新整理裝置後約 2 秒閃退修正（v2.8）；關閉按鈕後程式仍執行之修正（v2.7）。</td></tr>
+    <tr><td>2026-02-02</td><td>螢幕模擬改為按鈕＋獨立視窗（v2.6）；關閉主視窗時釋放 WebView2 避免 exe 鎖住（v2.6）。</td></tr>
+    <tr><td>2026-01-30</td><td>全螢幕時無法與網頁互動之修正：Popup 改為僅按鈕大小、WebView 外層 Border 極低不透明度（v2.5）。</td></tr>
+    <tr><td>2026-01-29</td><td>隱藏時自動進入真正全螢幕；浮動按鈕改為 Popup 覆蓋顯示（v2.4）。</td></tr>
+    <tr><td>2026-01-28</td><td>右下角浮動按鈕（Kiosk 無鍵盤時可顯示面板）；隱藏時 Topmost；隱藏時若視窗被縮小會自動還原（v2.3）。</td></tr>
+    <tr><td>2026-01-27</td><td>移除隱藏時的按鈕條；改用 Escape 或滑鼠移到頂部顯示面板（v2.2）。</td></tr>
+    <tr><td>2026-01-26</td><td>隱藏控制面板時標題列同步隱藏；技術文件結構優化（v2.1）。</td></tr>
+    <tr><td>2026-01-25</td><td>改用 OpenCV 攝像頭、透明視窗、自訂標題列、攝像頭鏡像、隱藏/顯示按鈕樣式（v2.0）。</td></tr>
+    <tr><td>2026-01-22</td><td>OpenCV 測試視窗、攝像頭開啟/關閉按鈕、加大攝像頭預覽區域（v1.5）。</td></tr>
+    <tr><td>2026-01-20</td><td>初始版本：WebView2 整合、麥克風/喇叭/攝像頭控制、可隱藏控制面板（v1.0）。</td></tr>
+</table>
+
+<hr>
+
+<h2>結語</h2>
+
+<div class="callout callout-success">
+    <strong>✅ 專案成果</strong>
+    <p>本專案成功實現了：</p>
+    <ul>
+        <li>✅ 使用 WebView2 顯示 Foyer 前端網頁</li>
+        <li>✅ 透明視窗讓 UE Avatar 從後面透出</li>
+        <li>✅ 使用 OpenCV 直接控制攝像頭（解決 Secure Context 問題）</li>
+        <li>✅ NAudio 控制麥克風和喇叭</li>
+        <li>✅ 可隱藏/顯示的書籤式控制面板設計</li>
+        <li>✅ 設定檔（DefaultUrl、LaunchApp）與單一 exe 適用 Kiosk 部署</li>
+        <li>✅ 螢幕亮度與色彩（亮度／對比／Gamma 整體與 R/G/B 分通道、設定檔儲存與套用、筆電 WMI 與 Kiosk DDC/CI 支援）</li>
+    </ul>
+</div>
+
+<p>透過深入理解 WebView2 的安全模型、OpenCV 的視訊擷取機制、以及 WPF 的透明視窗技術，我們打造了一個穩定、可擴展的 AI Kiosk 應用程式架構。</p>
+
+<hr>
+
+<p style="text-align: center; color: #666; margin-top: 40px;">
+    <strong>文件版本：</strong> 3.1.11<br>
+    <strong>最後更新：</strong> 2026-03-09<br>
+    <strong>作者：</strong> Foyer Development Team<br><br>
+    <em>© 2026 Foyer. All rights reserved.</em>
+</p>
+
+</body>
+</html>

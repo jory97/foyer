@@ -1,0 +1,43 @@
+## .NET / Visual Studio
+bin/
+obj/
+.vs/
+
+## User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+out/
+
+## Visual Studio cache/options directory
+.vscode/
+
+## Logs
+*.log
+
+## OS / tooling
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+
+## Publish output (rebuild with dotnet publish)
+publish/
+
+## Local Claude Code settings
+.claude/settings.local.json

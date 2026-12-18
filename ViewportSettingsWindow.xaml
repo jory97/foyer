@@ -1,0 +1,76 @@
+<Window x:Class="FoyerApp.ViewportSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="📐 螢幕模擬 (Viewport)"
+        Height="340"
+        Width="440"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F5F5F5">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        
+        <Label Grid.Row="0" Content="模擬網頁視窗大小（類似 DevTools Toggle device toolbar）：" 
+               FontWeight="SemiBold" Margin="0,0,0,8"/>
+        
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="ViewportPresetComboBox"
+                      Grid.Column="0"
+                      DisplayMemberPath="Display"
+                      SelectionChanged="ViewportPresetComboBox_SelectionChanged"
+                      Margin="0,0,8,0"/>
+            <Button x:Name="ApplyViewportButton"
+                    Grid.Column="1"
+                    Content="套用"
+                    Width="70"
+                    Padding="12,6"
+                    Click="ApplyViewportButton_Click"/>
+        </Grid>
+        
+        <!-- 自訂時：寬、高 -->
+        <Grid x:Name="ViewportCustomRow" Grid.Row="2" Margin="0,0,0,6" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="寬：" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="ViewportWidthTextBox" Grid.Column="1" Padding="6,6,6,6" Width="80" VerticalContentAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="高：" VerticalAlignment="Center" Margin="16,0,4,0"/>
+            <TextBox x:Name="ViewportHeightTextBox" Grid.Column="3" Padding="6,6,6,6" Width="80" VerticalContentAlignment="Center"/>
+        </Grid>
+        <!-- 自訂時：名稱 + 儲存按鈕（獨立一列，避免遮住） -->
+        <Grid x:Name="ViewportNameAndSaveRow" Grid.Row="3" Margin="0,0,0,8" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="名稱：" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox x:Name="ViewportNameTextBox" Grid.Column="1" Padding="6,6,6,6" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="SavePresetButton" Grid.Column="2" Content="儲存並命名" MinWidth="100" Padding="12,6,12,6" Click="SavePresetButton_Click"/>
+        </Grid>
+        <!-- 選中使用者預設時：刪除按鈕 -->
+        <StackPanel x:Name="ViewportDeleteRow" Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
+            <Button x:Name="DeletePresetButton" Content="刪除此預設" MinWidth="90" Padding="12,6,12,6" Click="DeletePresetButton_Click"/>
+        </StackPanel>
+        
+        <TextBlock Grid.Row="4" Text="套用後網頁會以設定的尺寸渲染，適合測試大螢幕版面。" 
+                   Foreground="Gray" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,8,0,0"/>
+        
+        <Button Grid.Row="5" Content="關閉" Width="80" HorizontalAlignment="Right" 
+                Margin="0,16,0,0" Padding="12,6,12,6" Click="CloseButton_Click"/>
+    </Grid>
+</Window>

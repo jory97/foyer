@@ -1,0 +1,159 @@
+<Window x:Class="FoyerApp.UEDebugWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="🐛 UE 透明視窗 Debug 工具"
+        Height="600"
+        Width="500"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="CanResize"
+        Topmost="False"
+        Background="#F5F5F5">
+
+    <Window.Resources>
+        <Style x:Key="DebugButton" TargetType="Button">
+            <Setter Property="Background" Value="#0078D4"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#106EBE"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 標題 -->
+        <TextBlock Grid.Row="0"
+                   Text="🐛 UE 透明視窗 Debug 控制台"
+                   FontSize="18"
+                   FontWeight="Bold"
+                   Margin="0,0,0,15"/>
+
+        <!-- 主要內容 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- 即時資訊顯示 -->
+                <GroupBox Header="📊 即時資訊" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock x:Name="StatusTextBlock"
+                                   FontFamily="Consolas"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Background="Black"
+                                   Foreground="LimeGreen"
+                                   Padding="10"
+                                   MinHeight="200"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- 視窗控制 -->
+                <GroupBox Header="🎮 視窗控制" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Button Content="🔍 尋找 UE 視窗"
+                                Style="{StaticResource DebugButton}"
+                                Click="FindUEWindow_Click"/>
+
+                        <Button Content="📐 重新同步位置"
+                                Style="{StaticResource DebugButton}"
+                                Click="SyncPosition_Click"/>
+
+                        <Button Content="🔝 確保視窗層級"
+                                Style="{StaticResource DebugButton}"
+                                Click="EnsureWindowOrder_Click"/>
+
+                        <Button Content="🎯 將焦點轉移到 UE"
+                                Style="{StaticResource DebugButton}"
+                                Click="FocusUE_Click"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- 滑鼠穿透控制 -->
+                <GroupBox Header="🖱️ 滑鼠穿透控制" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Button x:Name="EnablePassthroughButton"
+                                Content="✅ 啟用滑鼠穿透"
+                                Style="{StaticResource DebugButton}"
+                                Background="#28a745"
+                                Click="EnablePassthrough_Click"/>
+
+                        <Button x:Name="DisablePassthroughButton"
+                                Content="❌ 停用滑鼠穿透"
+                                Style="{StaticResource DebugButton}"
+                                Background="#dc3545"
+                                Click="DisablePassthrough_Click"/>
+
+                        <TextBlock x:Name="MousePositionText"
+                                   Text="滑鼠位置: (0, 0)"
+                                   Margin="5"
+                                   FontSize="11"/>
+
+                        <TextBlock x:Name="InTransparentRegionText"
+                                   Text="在透明區域: 否"
+                                   Margin="5"
+                                   FontSize="11"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- Debug 可視化 -->
+                <GroupBox Header="👁️ 視覺化 Debug" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Button x:Name="ToggleBorderButton"
+                                Content="🔲 顯示/隱藏透明區域邊框"
+                                Style="{StaticResource DebugButton}"
+                                Background="#6c757d"
+                                Click="ToggleBorder_Click"/>
+
+                        <TextBlock Text="提示：按 F12 也可以切換邊框顯示"
+                                   FontSize="10"
+                                   Foreground="Gray"
+                                   Margin="5"/>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 底部按鈕 -->
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0"
+                    Content="🔄 刷新資訊"
+                    Style="{StaticResource DebugButton}"
+                    Click="RefreshInfo_Click"
+                    Margin="0,0,5,0"/>
+
+            <Button Grid.Column="1"
+                    Content="❌ 關閉"
+                    Style="{StaticResource DebugButton}"
+                    Background="#6c757d"
+                    Click="Close_Click"
+                    Margin="5,0,0,0"/>
+        </Grid>
+    </Grid>
+</Window>

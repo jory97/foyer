@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foyer — WebView 控制項設計技術講解</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --accent3: #f78166;
+      --accent4: #e3b341;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --tag-bg: #1f3a5f;
+      --tag-text: #58a6ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 16px;
+    }
+
+    /* ─── Layout ─── */
+    .slide-container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 64px;
+    }
+
+    /* ─── Slide ─── */
+    .slide {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .slide-header {
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .slide-num {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      min-width: 68px;
+    }
+
+    .slide-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .time-badge {
+      margin-left: auto;
+      font-size: 12px;
+      background: var(--tag-bg);
+      color: var(--accent);
+      border-radius: 20px;
+      padding: 3px 12px;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .slide-body {
+      padding: 28px;
+    }
+
+    /* ─── Typography ─── */
+    h3 {
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      margin-top: 24px;
+    }
+    h3:first-child { margin-top: 0; }
+
+    p { color: var(--text-muted); margin-bottom: 10px; }
+
+    strong { color: var(--text); }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+
+    /* ─── Lists ─── */
+    ul, ol {
+      padding-left: 22px;
+      color: var(--text-muted);
+    }
+    li { margin-bottom: 6px; }
+    li strong { color: var(--text); }
+
+    /* ─── Code ─── */
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+
+    code {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 13px;
+      color: var(--accent4);
+    }
+
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* ─── Syntax colours (manual) ─── */
+    .kw  { color: #ff7b72; }   /* keyword */
+    .ty  { color: #79c0ff; }   /* type/class */
+    .fn  { color: #d2a8ff; }   /* function */
+    .st  { color: #a5d6ff; }   /* string */
+    .cm  { color: #6e7681; font-style: italic; } /* comment */
+    .nu  { color: #f2cc60; }   /* number */
+    .at  { color: #ffa657; }   /* attribute/decorator */
+
+    /* ─── Cards grid ─── */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+      margin: 12px 0;
+    }
+
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .card-icon { font-size: 24px; margin-bottom: 8px; }
+    .card-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .card-desc { font-size: 13px; color: var(--text-muted); }
+
+    /* ─── Flow diagram ─── */
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+
+    .flow-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .flow-arrow {
+      color: var(--text-muted);
+      font-size: 18px;
+    }
+
+    .flow-box.blue  { border-color: #1d4ed8; background: #1e3a5f22; color: #93c5fd; }
+    .flow-box.green { border-color: #166534; background: #14532d22; color: #86efac; }
+    .flow-box.amber { border-color: #92400e; background: #78350f22; color: #fcd34d; }
+    .flow-box.red   { border-color: #7f1d1d; background: #7f1d1d22; color: #fca5a5; }
+    .flow-box.purple{ border-color: #4c1d95; background: #4c1d9522; color: #c4b5fd; }
+
+    /* ─── Table ─── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    th {
+      background: var(--surface2);
+      color: var(--accent);
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+    }
+    td {
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      vertical-align: top;
+    }
+    td strong { color: var(--text); }
+    tr:hover td { background: var(--surface2); }
+
+    /* ─── Callout ─── */
+    .callout {
+      border-left: 3px solid var(--accent2);
+      background: #14532d18;
+      border-radius: 0 6px 6px 0;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .callout.warn {
+      border-color: var(--accent4);
+      background: #78350f18;
+    }
+    .callout.info {
+      border-color: var(--accent);
+      background: #1e3a5f18;
+    }
+    .callout strong { color: var(--text); }
+
+    /* ─── Demo checklist ─── */
+    .demo-list {
+      list-style: none;
+      padding-left: 0;
+    }
+    .demo-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: var(--bg);
+    }
+    .demo-list li .num {
+      background: var(--tag-bg);
+      color: var(--accent);
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .demo-list li .content { flex: 1; }
+    .demo-list li .content strong { color: var(--text); display: block; font-size: 14px; }
+    .demo-list li .content span { color: var(--text-muted); font-size: 13px; }
+
+    /* ─── Title slide ─── */
+    .title-slide {
+      background: linear-gradient(135deg, #0d1117 0%, #1a2332 50%, #0d1117 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 64px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .title-slide::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 60% 40%, #1d4ed820 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .title-slide .tag {
+      display: inline-block;
+      background: var(--tag-bg);
+      color: var(--accent);
+      border-radius: 20px;
+      padding: 4px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .title-slide h1 {
+      font-size: 38px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+
+    .title-slide .subtitle {
+      font-size: 18px;
+      color: var(--text-muted);
+      margin-bottom: 32px;
+    }
+
+    .title-slide .meta {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .title-slide .meta span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ─── Two-col ─── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin: 12px 0;
+    }
+    @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ─── Separator ─── */
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    /* ─── References ─── */
+    .ref-list {
+      list-style: none;
+      padding-left: 0;
+    }
+    .ref-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .ref-list li:last-child { border-bottom: none; }
+    .ref-list .ref-num {
+      color: var(--accent);
+      font-weight: 700;
+      min-width: 24px;
+    }
+    .ref-list .ref-content strong { color: var(--text); display: block; }
+    .ref-list .ref-content span { color: var(--text-muted); }
+  </style>
+</head>
+<body>
+<div class="slide-container">
+
+  <!-- ═══════════════════════════════════════ TITLE ═══════════════════════════════════════ -->
+  <div class="title-slide">
+    <div class="tag">Foyer · RD Tech Talk</div>
+    <h1>WebView 控制項設計</h1>
+    <p class="subtitle">WPF + WebView2 + JavaScript Bridge + 硬體控制整合</p>
+    <div class="meta">
+      <span>📅 2026 · RD 技術分享</span>
+      <span>⏱ 約 10 分鐘</span>
+      <span>🎯 Demo 為主</span>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 1 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 01</span>
+      <span class="slide-title">這個專案在做什麼？</span>
+      <span class="time-badge">0:00 – 1:30</span>
+    </div>
+    <div class="slide-body">
+      <p>
+        <strong>Foyer（Foyer）</strong>是一個 Windows 桌面應用程式，
+        用來當作 Foyer AI 助理 Kiosk 機台的「作業系統層控制中樞」。
+        它不只顯示網頁介面，還能直接控制底層硬體。
+      </p>
+
+      <div class="cards">
+        <div class="card">
+          <div class="card-icon">🌐</div>
+          <div class="card-title">WebView2 內嵌瀏覽器</div>
+          <div class="card-desc">把 Foyer 前端網頁直接嵌進桌面視窗，無縫整合</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🌉</div>
+          <div class="card-title">JavaScript Bridge</div>
+          <div class="card-desc">讓前端 JS 雙向呼叫 C# 方法，控制硬體</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🎤</div>
+          <div class="card-title">麥克風 / 喇叭</div>
+          <div class="card-desc">NAudio 直接控制 Windows 音訊裝置音量與靜音</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📷</div>
+          <div class="card-title">攝像頭</div>
+          <div class="card-desc">OpenCV + WMI 管理攝像頭開關與即時預覽</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🎮</div>
+          <div class="card-title">UE 視窗整合</div>
+          <div class="card-desc">把 Unreal Engine 視窗嵌入並控制層級與穿透</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🖥</div>
+          <div class="card-title">Kiosk 模式</div>
+          <div class="card-desc">全螢幕、滑鼠穿透、書籤快速導航</div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <strong>一句話定位：</strong>WebView2 讓我們用熟悉的 Web 技術寫 UI，
+        再透過 Bridge 讓網頁「指揮」Windows 底層資源。
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 2 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 02</span>
+      <span class="slide-title">技術棧與系統架構</span>
+      <span class="time-badge">1:30 – 3:00</span>
+    </div>
+    <div class="slide-body">
+
+      <h3>技術棧</h3>
+      <table>
+        <thead>
+          <tr><th>層次</th><th>技術</th><th>套件 / 版本</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>UI 框架</strong></td>
+            <td>WPF（.NET 8）</td>
+            <td>內建</td>
+            <td>視窗、XAML 佈局、事件處理</td>
+          </tr>
+          <tr>
+            <td><strong>嵌入瀏覽器</strong></td>
+            <td>Microsoft WebView2</td>
+            <td>v1.0.2210.55</td>
+            <td>顯示 Foyer 前端，基於 Chromium</td>
+          </tr>
+          <tr>
+            <td><strong>音訊控制</strong></td>
+            <td>NAudio</td>
+            <td>v2.2.1</td>
+            <td>麥克風 / 喇叭音量、靜音</td>
+          </tr>
+          <tr>
+            <td><strong>攝像頭</strong></td>
+            <td>OpenCV Sharp</td>
+            <td>—</td>
+            <td>即時預覽影像幀</td>
+          </tr>
+          <tr>
+            <td><strong>硬體管理</strong></td>
+            <td>System.Management (WMI)</td>
+            <td>內建</td>
+            <td>啟用 / 停用攝像頭裝置</td>
+          </tr>
+          <tr>
+            <td><strong>Win32 整合</strong></td>
+            <td>P/Invoke (user32 / dwmapi)</td>
+            <td>內建</td>
+            <td>UE 視窗位置、層級、穿透</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>整體架構流程</h3>
+      <div class="flow">
+        <div class="flow-box blue">Foyer 前端<br/><small>React / Vue (localhost:9000)</small></div>
+        <div class="flow-arrow">⟷</div>
+        <div class="flow-box green">WebView2<br/><small>Chromium 核心</small></div>
+        <div class="flow-arrow">⟷</div>
+        <div class="flow-box amber">JavaScript Bridge<br/><small>COM Visible</small></div>
+        <div class="flow-arrow">⟷</div>
+        <div class="flow-box purple">Controllers<br/><small>Mic / Speaker / Camera</small></div>
+        <div class="flow-arrow">⟷</div>
+        <div class="flow-box red">Windows API<br/><small>NAudio / WMI / WinAPI</small></div>
+      </div>
+
+      <div class="callout">
+        <strong>初始化順序（MainWindow.xaml.cs InitializeAsync）：</strong>
+        <ol style="margin-top:8px">
+          <li><strong>[1/5]</strong> WebView2 環境建立（含 autoplay-policy 設定）</li>
+          <li><strong>[2/5]</strong> 麥克風控制器初始化 + NAudio 同步</li>
+          <li><strong>[3/5]</strong> 喇叭控制器初始化</li>
+          <li><strong>[4/5]</strong> 攝像頭（OpenCV）初始化，自動開啟第一個攝像頭預覽</li>
+          <li><strong>[5/5]</strong> JavaScript Bridge 掛載到 WebView2</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 3 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 03</span>
+      <span class="slide-title">WebView2 — 為什麼不用 Electron？</span>
+      <span class="time-badge">3:00 – 4:30</span>
+    </div>
+    <div class="slide-body">
+
+      <div class="two-col">
+        <div>
+          <h3>WebView2 優勢</h3>
+          <ul>
+            <li>直接使用 <strong>系統已裝的 Edge Chromium</strong>，不需自帶瀏覽器引擎，安裝包小</li>
+            <li>與 WPF 深度整合，<strong>視窗管理由 Windows 控制</strong></li>
+            <li>支援 <code>AddHostObjectToScript</code>，<strong>原生雙向橋接</strong>，效能優於 Electron IPC</li>
+            <li>支援 <code>WebMessageReceived</code> 事件，<strong>非同步訊息</strong>傳遞</li>
+            <li>支援現代 Web 技術（HTML5 / CSS3 / ES2022+）</li>
+          </ul>
+        </div>
+        <div>
+          <h3>關鍵初始化程式碼</h3>
+          <pre><code><span class="cm">// MainWindow.xaml.cs — InitializeAsync()</span>
+<span class="kw">var</span> envOptions = <span class="kw">new</span> <span class="ty">CoreWebView2EnvironmentOptions</span>
+{
+    <span class="cm">// 允許 localhost 頁面自動播放音訊</span>
+    AdditionalBrowserArguments =
+        <span class="st">"--autoplay-policy=no-user-gesture-required"</span>
+};
+<span class="kw">var</span> env = <span class="kw">await</span> <span class="ty">CoreWebView2Environment</span>
+    .<span class="fn">CreateAsync</span>(<span class="kw">null</span>, <span class="kw">null</span>, envOptions);
+
+<span class="kw">await</span> WebView.<span class="fn">EnsureCoreWebView2Async</span>(env);
+
+<span class="cm">// 導航到 Foyer 前端</span>
+WebView.CoreWebView2.<span class="fn">Navigate</span>(<span class="st">"http://localhost:9000"</span>);</code></pre>
+        </div>
+      </div>
+
+      <h3>WebView2 重要設定（ConfigureWebView2）</h3>
+      <pre><code><span class="cm">// 允許從 JavaScript 存取本機檔案資源</span>
+settings.AreHostObjectsAllowed = <span class="kw">true</span>;
+<span class="cm">// 開啟 DevTools（開發階段）</span>
+settings.AreDevToolsEnabled = <span class="kw">true</span>;
+<span class="cm">// 停用狀態列（Kiosk 模式不需要）</span>
+settings.IsStatusBarEnabled = <span class="kw">false</span>;</code></pre>
+
+      <div class="callout info">
+        <strong>Demo 重點：</strong>直接在 Console 開啟 DevTools →
+        確認 WebView2 就是完整的 Chromium，F12 一樣可用。
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 4 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 04</span>
+      <span class="slide-title">JavaScript Bridge — 雙向通訊核心</span>
+      <span class="time-badge">4:30 – 6:00</span>
+    </div>
+    <div class="slide-body">
+      <p>
+        這是整個架構中最關鍵的設計：讓 <strong>網頁前端</strong> 能呼叫 <strong>C# 方法</strong>，
+        C# 也能主動推送事件給網頁。
+      </p>
+
+      <div class="two-col">
+        <div>
+          <h3>C# 端：COM Visible 類別</h3>
+          <pre><code><span class="cm">// javascript_bridge.cs</span>
+[<span class="at">ClassInterface</span>(<span class="ty">ClassInterfaceType.AutoDual</span>)]
+[<span class="at">ComVisible</span>(<span class="kw">true</span>)]
+<span class="kw">public class</span> <span class="ty">JavaScriptBridge</span>
+{
+    <span class="cm">// JS 可直接 await 這個方法</span>
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; <span class="fn">SetMicrophoneVolume</span>(<span class="kw">int</span> volume)
+    {
+        <span class="kw">await</span> _microphoneController.<span class="fn">SetVolumeAsync</span>(volume);
+        <span class="cm">// 同時推送事件回 JS</span>
+        <span class="fn">SendMessageToJavaScript</span>(
+          <span class="st">$"{{\"event\":\"micVolumeChanged\",\"volume\":{volume}}}"</span>);
+        <span class="kw">return true</span>;
+    }
+}</code></pre>
+        </div>
+        <div>
+          <h3>JS 端：呼叫 C# 方法</h3>
+          <pre><code><span class="cm">// 前端 JavaScript（Foyer 網頁內）</span>
+
+<span class="cm">// 1. 取得 Bridge 物件</span>
+<span class="kw">const</span> bridge = window.chrome.webview
+    .hostObjects.<span class="fn">nativeHost</span>;
+
+<span class="cm">// 2. 呼叫 C# 非同步方法</span>
+<span class="kw">const</span> ok = <span class="kw">await</span> bridge.<span class="fn">SetMicrophoneVolume</span>(<span class="nu">75</span>);
+
+<span class="cm">// 3. 接收 C# 推送的事件</span>
+window.chrome.webview.<span class="fn">addEventListener</span>(
+  <span class="st">'message'</span>, (e) => {
+    <span class="kw">const</span> data = <span class="fn">JSON.parse</span>(e.data);
+    <span class="cm">// data.event === "micVolumeChanged"</span>
+  });</code></pre>
+        </div>
+      </div>
+
+      <h3>Bridge 提供的所有能力</h3>
+      <table>
+        <thead><tr><th>分類</th><th>JS 可呼叫方法</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3"><strong>麥克風</strong></td><td><code>SetMicrophoneVolume(int)</code></td><td>設定音量 0–100</td></tr>
+          <tr><td><code>GetMicrophoneVolume()</code></td><td>讀取目前音量</td></tr>
+          <tr><td><code>GetAvailableMicrophones()</code></td><td>回傳 JSON 裝置列表</td></tr>
+          <tr><td rowspan="4"><strong>喇叭</strong></td><td><code>SetSpeakerVolume(int)</code></td><td>設定音量 0–100</td></tr>
+          <tr><td><code>GetSpeakerVolume()</code></td><td>讀取目前音量</td></tr>
+          <tr><td><code>SetSpeakerMute(bool)</code></td><td>靜音 / 取消靜音</td></tr>
+          <tr><td><code>GetSpeakerMute()</code></td><td>讀取靜音狀態</td></tr>
+          <tr><td rowspan="3"><strong>攝像頭</strong></td><td><code>GetAvailableCameras()</code></td><td>回傳 JSON 裝置列表</td></tr>
+          <tr><td><code>EnableCamera(deviceId)</code></td><td>WMI 啟用裝置</td></tr>
+          <tr><td><code>DisableCamera(deviceId)</code></td><td>WMI 停用裝置</td></tr>
+          <tr><td rowspan="2"><strong>系統</strong></td><td><code>GetSystemInfo()</code></td><td>OS / 主機名稱 / 使用者</td></tr>
+          <tr><td><code>Echo(string)</code></td><td>Bridge 連線測試</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout warn">
+        <strong>重要技術細節（STA 執行緒）：</strong>
+        NAudio 操作 COM 物件需在 UI 執行緒（STA），因此 Bridge 中所有音量 API
+        都透過 <code>Dispatcher.InvokeAsync</code> 回到 UI 執行緒執行，避免在某些機台回傳 0。
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 5 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 05</span>
+      <span class="slide-title">硬體控制 — 麥克風、喇叭、攝像頭</span>
+      <span class="time-badge">6:00 – 7:30</span>
+    </div>
+    <div class="slide-body">
+
+      <div class="two-col">
+        <div>
+          <h3>麥克風（NAudio）</h3>
+          <ul>
+            <li>使用 <code>MMDeviceEnumerator</code> 取得 Windows 預設通訊麥克風</li>
+            <li><code>AudioEndpointVolume</code> 控制音量 0.0f–1.0f</li>
+            <li>訂閱 <code>OnVolumeNotification</code> 事件，系統音量外部改動時自動同步 UI</li>
+            <li>以 <code>Role.Communications</code> 識別通訊裝置（非播放裝置）</li>
+          </ul>
+          <pre><code><span class="cm">// MicrophoneController.cs 核心</span>
+_device = _enumerator
+  .<span class="fn">GetDefaultAudioEndpoint</span>(
+    <span class="ty">DataFlow.Capture</span>,
+    <span class="ty">Role.Communications</span>);
+_volumeControl = _device
+  .AudioEndpointVolume;
+<span class="cm">// 設定音量（0-100 → 0.0-1.0）</span>
+_volumeControl.MasterVolumeLevelScalar
+  = volume / <span class="nu">100f</span>;</code></pre>
+        </div>
+        <div>
+          <h3>攝像頭（OpenCV + WMI）</h3>
+          <ul>
+            <li><strong>即時預覽</strong>：OpenCV Sharp 捕捉影像幀 → 轉 BitmapSource → WPF Image 控制項</li>
+            <li><strong>裝置管理</strong>：WMI <code>Win32_PnPEntity</code> 啟用 / 停用實體裝置（需管理員權限）</li>
+            <li>訂閱 <code>FrameReceived</code> 事件，主執行緒更新 UI</li>
+          </ul>
+          <pre><code><span class="cm">// CameraControllerOpenCV.cs</span>
+_cameraControllerOpenCV.FrameReceived
+  += (s, frame) => {
+    <span class="cm">// frame 是 BitmapSource</span>
+    CameraPreviewImage.Source = frame;
+};
+<span class="cm">// CameraControllerV2.cs（WMI）</span>
+<span class="cm">// 啟用 / 停用裝置</span>
+<span class="kw">await</span> _cameraController
+  .<span class="fn">SetCameraEnabledAsync</span>(deviceId, <span class="kw">true</span>);</code></pre>
+        </div>
+      </div>
+
+      <h3>音量事件防抖（Debounce Timer）</h3>
+      <p>
+        音量滑桿拖曳時會高頻觸發事件，直接呼叫 API 會造成 NAudio COM 物件衝突。
+        因此使用 <code>System.Threading.Timer</code> 做 300ms debounce：
+      </p>
+      <pre><code><span class="cm">// MainWindow.xaml.cs — 滑桿 ValueChanged</span>
+_pendingMicVolume = (<span class="kw">float</span>)e.NewValue;
+_micVolumeTimer?.<span class="fn">Change</span>(<span class="nu">300</span>, <span class="ty">Timeout.Infinite</span>);
+<span class="cm">// Timer callback 才真正呼叫 SetVolumeAsync</span></code></pre>
+
+      <div class="callout">
+        <strong>Demo 重點：</strong>拖曳麥克風滑桿 → 觀察 Windows 音量設定是否同步變化。
+        切換麥克風 → 確認 NAudio 重新綁定裝置。
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 6 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 06</span>
+      <span class="slide-title">UE 視窗整合 &amp; 滑鼠穿透</span>
+      <span class="time-badge">7:30 – 8:30</span>
+    </div>
+    <div class="slide-body">
+      <p>
+        Kiosk 場景中，<strong>Unreal Engine</strong> 渲染 3D 背景，
+        <strong>WebView2</strong> 顯示 UI 疊在上方。
+        需要讓滑鼠點擊「穿透」WebView 到達 UE 視窗。
+      </p>
+
+      <div class="two-col">
+        <div>
+          <h3>UEWindowManager 職責</h3>
+          <ul>
+            <li>用 <code>EnumWindows</code> 掃描系統找到 UE 視窗（比對 Process Name）</li>
+            <li>用 <code>SetWindowPos</code> 把 UE 視窗移到 WebView 正後方</li>
+            <li>用 <code>SetWindowLong</code> 修改 UE 視窗樣式為無邊框</li>
+            <li>DWM 合成偵測，確認透明效果可用</li>
+          </ul>
+        </div>
+        <div>
+          <h3>滑鼠穿透實作</h3>
+          <ul>
+            <li>設定 <code>WS_EX_TRANSPARENT</code> 讓 WPF 視窗變成「點擊穿透」</li>
+            <li>Kiosk 無鍵盤 → 額外彈出 <code>PassthroughControlWindow</code>（右下角浮動按鈕），讓使用者可以停用穿透</li>
+            <li>JS 端可呼叫 <code>UpdateTransparentRegion(x,y,w,h)</code> 告知 C# 哪個區域是透明的</li>
+          </ul>
+        </div>
+      </div>
+
+      <pre><code><span class="cm">// UEWindowManager.cs — 設定穿透 (Win32 P/Invoke)</span>
+<span class="kw">const int</span> GWL_EXSTYLE = -<span class="nu">20</span>;
+<span class="kw">const int</span> WS_EX_TRANSPARENT = <span class="nu">0x00000020</span>;
+<span class="kw">const int</span> WS_EX_LAYERED = <span class="nu">0x00080000</span>;
+
+<span class="kw">int</span> style = <span class="fn">GetWindowLong</span>(hwnd, GWL_EXSTYLE);
+<span class="fn">SetWindowLong</span>(hwnd, GWL_EXSTYLE,
+    style | WS_EX_TRANSPARENT | WS_EX_LAYERED);
+
+<span class="cm">// PassthroughControlWindow — 停用穿透浮動按鈕</span>
+<span class="cm">// 定位到螢幕右下角，點擊後觸發 DisableRequested 事件</span></code></pre>
+
+      <div class="callout warn">
+        <strong>注意：</strong>啟用穿透後主視窗的所有滑鼠事件都會被 Pass 掉，
+        必須確保 UE 視窗 Z 順序在正確位置，且穿透浮動按鈕在獨立視窗才能被點到。
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 7 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 07</span>
+      <span class="slide-title">Demo 順序 &amp; 要點</span>
+      <span class="time-badge">8:30 – 10:00</span>
+    </div>
+    <div class="slide-body">
+      <ol class="demo-list">
+        <li>
+          <div class="num">1</div>
+          <div class="content">
+            <strong>啟動應用程式 — 觀察 Console 初始化流程</strong>
+            <span>確認 WebView2 → 麥克風 → 喇叭 → 攝像頭 → Bridge 五步驟依序完成，狀態報告無紅字</span>
+          </div>
+        </li>
+        <li>
+          <div class="num">2</div>
+          <div class="content">
+            <strong>WebView2 DevTools</strong>
+            <span>在 WebView 區域右鍵 → 「Inspect」→ 確認是完整 Chromium DevTools，可直接在 Console 輸入 JS 測試 Bridge</span>
+          </div>
+        </li>
+        <li>
+          <div class="num">3</div>
+          <div class="content">
+            <strong>JavaScript Bridge 測試（在 DevTools Console）</strong>
+            <span>
+              輸入：<code>await window.chrome.webview.hostObjects.nativeHost.Echo("hello")</code><br/>
+              應回傳：<code>"Echo from C#: hello"</code>
+            </span>
+          </div>
+        </li>
+        <li>
+          <div class="num">4</div>
+          <div class="content">
+            <strong>從 JS 控制麥克風音量</strong>
+            <span>
+              DevTools Console：<code>await window.chrome.webview.hostObjects.nativeHost.SetMicrophoneVolume(50)</code><br/>
+              → 觀察 WPF 滑桿即時同步更新
+            </span>
+          </div>
+        </li>
+        <li>
+          <div class="num">5</div>
+          <div class="content">
+            <strong>攝像頭即時預覽</strong>
+            <span>切換攝像頭選單 → 觀察 OpenCV 影像幀即時顯示在 WPF Image 控制項</span>
+          </div>
+        </li>
+        <li>
+          <div class="num">6</div>
+          <div class="content">
+            <strong>全螢幕 / Kiosk 模式</strong>
+            <span>點選全螢幕按鈕 → 確認 WebView2 無邊框顯示，控制面板可收起</span>
+          </div>
+        </li>
+      </ol>
+
+      <div class="callout">
+        <strong>預期 Q&A：</strong><br/>
+        • 為什麼不用 Electron？→ 不需要打包 Chromium、與 WPF 整合更原生、C# P/Invoke 比 Node.js native addon 更直接<br/>
+        • COM Visible 的安全性？→ 只在 localhost 或信任網頁使用，生產環境可加來源驗證<br/>
+        • WebView2 版本更新？→ Evergreen 模式跟隨系統 Edge 自動更新
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SLIDE 8 ═══════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-header">
+      <span class="slide-num">Slide 08</span>
+      <span class="slide-title">參考資源</span>
+      <span class="time-badge">補充</span>
+    </div>
+    <div class="slide-body">
+      <ul class="ref-list">
+        <li>
+          <span class="ref-num">[1]</span>
+          <div class="ref-content">
+            <strong>Microsoft WebView2 官方文件</strong>
+            <span>
+              WebView2 概覽、API 參考、AddHostObjectToScript 用法<br/>
+              <a href="https://learn.microsoft.com/zh-tw/microsoft-edge/webview2/" target="_blank">
+                https://learn.microsoft.com/zh-tw/microsoft-edge/webview2/
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[2]</span>
+          <div class="ref-content">
+            <strong>WebView2 Host Object Sample（GitHub）</strong>
+            <span>
+              官方雙向通訊範例，展示 COM Visible 物件掛載<br/>
+              <a href="https://github.com/MicrosoftEdge/WebView2Samples" target="_blank">
+                https://github.com/MicrosoftEdge/WebView2Samples
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[3]</span>
+          <div class="ref-content">
+            <strong>NAudio 音訊函式庫</strong>
+            <span>
+              .NET 最廣泛使用的音訊函式庫，支援 MMDevice、WASAPI<br/>
+              <a href="https://github.com/naudio/NAudio" target="_blank">
+                https://github.com/naudio/NAudio
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[4]</span>
+          <div class="ref-content">
+            <strong>OpenCvSharp（C# OpenCV Wrapper）</strong>
+            <span>
+              OpenCV 的 C# Binding，用於攝像頭影像捕捉<br/>
+              <a href="https://github.com/shimat/opencvsharp" target="_blank">
+                https://github.com/shimat/opencvsharp
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[5]</span>
+          <div class="ref-content">
+            <strong>Win32 WS_EX_TRANSPARENT — 滑鼠穿透</strong>
+            <span>
+              MSDN 文件：Extended Window Styles，SetWindowLong GWL_EXSTYLE<br/>
+              <a href="https://learn.microsoft.com/en-us/windows/win32/winmsg/extended-window-styles" target="_blank">
+                https://learn.microsoft.com/en-us/windows/win32/winmsg/extended-window-styles
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[6]</span>
+          <div class="ref-content">
+            <strong>WMI Win32_PnPEntity — 裝置管理</strong>
+            <span>
+              透過 WMI 查詢與控制 Plug and Play 裝置（攝像頭啟用/停用）<br/>
+              <a href="https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-pnpentity" target="_blank">
+                https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-pnpentity
+              </a>
+            </span>
+          </div>
+        </li>
+        <li>
+          <span class="ref-num">[7]</span>
+          <div class="ref-content">
+            <strong>專案內部文件</strong>
+            <span>
+              <code>README.md</code> — 安裝、設定、功能說明<br/>
+              <code>javascript_bridge.cs</code> — 完整 Bridge API<br/>
+              <code>UEWindowManager.cs</code> — Win32 視窗整合實作
+            </span>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ─── Footer ─── -->
+  <div style="text-align:center; color: var(--text-muted); font-size: 13px; padding: 8px 0;">
+    Foyer · RD Tech Talk · 2026 — <em>以 demo 說明為主，程式碼皆來自本專案</em>
+  </div>
+
+</div>
+</body>
+</html>
