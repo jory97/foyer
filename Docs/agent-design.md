@@ -283,8 +283,12 @@ claude mcp add --transport http foyer http://localhost:8765/mcp
   - 文字轉語音：Windows 內建語音合成，`Voice` 填語音名稱或語系（如 `zh-TW`）。機台要先在 Windows 設定安裝中文語音。
 - 工具清單 = `visitor` 權限可用的工具，執行時以 `visitor` 身分走同一套權限檢查、速率限制與稽核。模型再怎麼被誘導，也做不到訪客權限外的事。
 - 網頁介面（`nativeHost`）：`Ask(text)` 送一句文字；`Listen()` 用預設麥克風聽一句話（音量超過 `SpeechLevel` 開始、安靜 `SilenceMs` 結束）再回答。狀態以 `window.onCSharpMessage({event:"assistant", state})` 推給網頁，`state` 為 `listening`、`thinking`、`speaking`、`idle`，可用來驅動角色動畫。
+- 啟動時先送一句話預熱模型；`KeepAlive: -1`（Ollama）讓模型常駐，訪客不會碰到冷啟動。
+- 小模型偶爾混入簡體字，`ToTraditional`（預設開）用 Windows 內建的 `LCMapStringEx` 逐字轉繁體，回答與工具參數都會轉。多義字（么、里、后）不轉，「台」會變成「臺」。
+- `SystemPrompt` 必須寫入案場的真實資訊（地點、服務、營業時間）。實測 7B 模型即使被要求「不知道就說不知道」，仍會編造洗手間位置等細節。
 - 一輪最多 `MaxToolRounds` 次工具呼叫；距上一句超過 `IdleSeconds` 秒就清掉對話記憶。錄音只在記憶體中，不寫入磁碟。
 - 模型跑在本機，斷網不影響內建 agent。
+- 實測（RTX 5060 Laptop 8 GB、Ollama 0.40、`qwen2.5:7b`）：模型常駐時，每輪對話含工具呼叫約 0.5 秒；開機冷啟動時，第一個問題約 10 秒；該模型第一次從磁碟載入約 2 分鐘。
 - 尚未實作：presence 自動喚醒、喚醒詞（目前由網頁按鈕呼叫 `Listen()`）。
 
 ## 12. 失敗與降級

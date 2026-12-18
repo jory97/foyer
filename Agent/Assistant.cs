@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -31,7 +32,8 @@ namespace FoyerApp
         private DateTime _lastTurn = DateTime.MinValue;
 
         private readonly string _llmUrl, _model, _apiKey, _sttUrl, _sttModel, _language, _voice, _systemPrompt;
-        private readonly bool _speak;
+        private readonly bool _speak, _toTraditional;
+        private readonly JsonNode? _keepAlive;
         private readonly int _maxToolRounds, _idleSeconds;
         // Microphone tuning: rooms and mics differ, so these stay in config.
         private readonly double _speechLevel;
@@ -52,7 +54,11 @@ namespace FoyerApp
             _sttModel = S("SttModel", "whisper-1");
             _language = S("Language", "zh");
             _voice = S("Voice", "zh-TW");
-            _systemPrompt = S("SystemPrompt", "你是這台展示機的接待助理。用繁體中文簡短回答，需要操作畫面時使用提供的工具。");
+            _systemPrompt = S("SystemPrompt", "你是這台展示機的接待助理。一律使用台灣繁體中文，不要使用簡體字。回答簡短口語，一到兩句，不要使用 Markdown 或表情符號（回答會被唸出來）。不知道的事就說不知道，不要編造地點或資訊。需要操作畫面時使用提供的工具。");
+            // Small local models leak simplified characters into Traditional Chinese replies; map them back.
+            _toTraditional = !c.TryGetProperty("ToTraditional", out var tt) || tt.ValueKind != JsonValueKind.False;
+            // Ollama: how long the model stays loaded (-1 = forever) so visitors never wait for a cold load.
+            _keepAlive = c.TryGetProperty("KeepAlive", out var ka) ? JsonNode.Parse(ka.GetRawText()) : null;
             _speak = !c.TryGetProperty("Speak", out var sp) || sp.ValueKind != JsonValueKind.False;
             _maxToolRounds = I("MaxToolRounds", 5);
             _idleSeconds = I("IdleSeconds", 60);
@@ -60,6 +66,18 @@ namespace FoyerApp
             _silenceMs = I("SilenceMs", 800);
             _waitForSpeechMs = I("WaitForSpeechMs", 5000);
             _maxRecordMs = I("MaxRecordMs", 15000);
+        }
+
+        /// <summary>Load the model now (first load from disk can take minutes) instead of on the first visitor.</summary>
+        public async Task WarmUpAsync()
+        {
+            try
+            {
+                // Not holding _busy: a visitor arriving meanwhile just queues behind this at the model server.
+                await ChatAsync(new[] { new JsonObject { ["role"] = "user", ["content"] = "你好" } }, withTools: false);
+                Console.WriteLine("   🗣️ 本機模型已載入");
+            }
+            catch (Exception ex) { Console.WriteLine($"   ⚠️ 本機模型預熱失敗：{ex.Message}"); }
         }
 
         /// <summary>One text turn. Returns the reply, or throws when busy or the model fails.</summary>
@@ -98,18 +116,18 @@ namespace FoyerApp
             string reply = "抱歉，這個問題需要的步驟太多，請換個方式再問一次。";
             for (int round = 0; round <= _maxToolRounds; round++)
             {
-                var message = await ChatAsync();
+                var message = await ChatAsync(_history);
                 _history.Add(message);
                 if (message["tool_calls"] is not JsonArray calls || calls.Count == 0)
                 {
-                    reply = message["content"]?.GetValue<string>() ?? "";
+                    reply = Traditional(message["content"]?.GetValue<string>() ?? "");
                     break;
                 }
                 foreach (var call in calls)
                 {
                     string name = call?["function"]?["name"]?.GetValue<string>() ?? "";
                     var rawArgs = call?["function"]?["arguments"];
-                    string argsText = rawArgs is JsonValue v && v.TryGetValue<string>(out var s) ? s : rawArgs?.ToJsonString() ?? "{}";
+                    string argsText = Traditional(rawArgs is JsonValue v && v.TryGetValue<string>(out var s) ? s : rawArgs?.ToJsonString() ?? "{}");
                     string content;
                     try
                     {
@@ -134,7 +152,7 @@ namespace FoyerApp
             return reply;
         }
 
-        private async Task<JsonObject> ChatAsync()
+        private async Task<JsonObject> ChatAsync(IEnumerable<JsonObject> history, bool withTools = true)
         {
             var tools = new JsonArray(_agent.ToolsFor("visitor").Select(t => (JsonNode)new JsonObject
             {
@@ -142,9 +160,10 @@ namespace FoyerApp
                 ["function"] = new JsonObject { ["name"] = t!["name"]!.DeepClone(), ["description"] = t["description"]!.DeepClone(), ["parameters"] = t["inputSchema"]!.DeepClone() },
             }).ToArray());
             var messages = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = _systemPrompt });
-            foreach (var m in _history) messages.Add(m.DeepClone());
+            foreach (var m in history) messages.Add(m.DeepClone());
             var body = new JsonObject { ["model"] = _model, ["messages"] = messages, ["stream"] = false };
-            if (tools.Count > 0) body["tools"] = tools;
+            if (withTools && tools.Count > 0) body["tools"] = tools;
+            if (_keepAlive != null) body["keep_alive"] = _keepAlive.DeepClone();
 
             using var req = new HttpRequestMessage(HttpMethod.Post, _llmUrl + "/chat/completions")
             {
@@ -220,6 +239,19 @@ namespace FoyerApp
             output.Init(reader);
             output.Play();
             await finished.Task;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int LCMapStringEx(string locale, uint flags, string src, int srcLength, char[]? dest, int destLength, IntPtr a, IntPtr b, IntPtr c);
+
+        /// <summary>Simplified → Traditional, character by character (Windows LCMAP_TRADITIONAL_CHINESE). Leaves ambiguous ones such as 么 / 里 / 后.</summary>
+        private string Traditional(string text)
+        {
+            if (!_toTraditional || text.Length == 0) return text;
+            const uint LCMAP_TRADITIONAL_CHINESE = 0x04000000;
+            var dest = new char[text.Length * 2];
+            int n = LCMapStringEx("zh-TW", LCMAP_TRADITIONAL_CHINESE, text, text.Length, dest, dest.Length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            return n > 0 ? new string(dest, 0, n) : text;
         }
 
         private void Notify(string state, JsonObject details) => StateChanged?.Invoke(state, details);

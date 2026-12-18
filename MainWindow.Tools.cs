@@ -66,6 +66,7 @@ namespace FoyerApp
                     bridge.AskHandler = async text => await _assistant.AskAsync(text);
                     bridge.ListenHandler = _assistant.ListenAsync;
                     Console.WriteLine("   🗣️ 內建 agent 已啟用");
+                    _ = Task.Run(_assistant.WarmUpAsync); // off the UI thread: first HTTP call can stall on proxy detection
                 }
 
                 if (cfg.TryGetProperty("Remote", out var remote) && remote.TryGetProperty("Enabled", out var ren) && ren.GetBoolean())

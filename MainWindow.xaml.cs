@@ -32,7 +32,7 @@ namespace FoyerApp
         private bool _isUpdatingSpeakerVolume = false;
         
         // 🎯 控制面板滑動動畫相關
-        private bool _isPanelVisible = true;
+        private bool _isPanelVisible = false;
         private double _panelOriginalHeight = 530;
         private bool _isAnimating = false;
         
@@ -97,10 +97,10 @@ namespace FoyerApp
                     catch { }
                 });
 
-                // 書籤列預設不選中，不顯示任何內容
-                _selectedBookmarkKey = null;
-                ShowPanelForBookmark(null);
-                SetBookmarkSelected(null);
+                // 控制中心預設收合；開啟時先顯示外部視窗控制。
+                _selectedBookmarkKey = "web";
+                ShowPanelForBookmark(_selectedBookmarkKey);
+                SetBookmarkSelected(_selectedBookmarkKey);
             };
             
             InitializeAsync();
@@ -238,6 +238,7 @@ namespace FoyerApp
 
                 _cameraController = new CameraControllerV2();
                 _isCameraConnected = await TestCameraConnectionAsync();
+                UpdateSystemStatusSummary();
                 await LoadCamerasAsync();
                 await AutoEnableFirstCameraAsync();
                 
@@ -896,69 +897,91 @@ namespace FoyerApp
             BookmarkMic.Style = key == "mic" ? selectedStyle : normalStyle;
             BookmarkSpeaker.Style = key == "speaker" ? selectedStyle : normalStyle;
             BookmarkCamera.Style = key == "camera" ? selectedStyle : normalStyle;
+            SideBookmarkWeb.Style = key == "web" ? selectedStyle : normalStyle;
+            SideBookmarkWindowControl.Style = key == "windowcontrol" ? selectedStyle : normalStyle;
+            SideBookmarkMousePassthrough.Style = key == "mousepassthrough" ? selectedStyle : normalStyle;
+            SideBookmarkMic.Style = key == "mic" ? selectedStyle : normalStyle;
+            SideBookmarkSpeaker.Style = key == "speaker" ? selectedStyle : normalStyle;
+            SideBookmarkCamera.Style = key == "camera" ? selectedStyle : normalStyle;
+            SideBookmarkAgent.Style = key == "agent" ? selectedStyle : normalStyle;
         }
 
         private void ShowPanelForBookmark(string? key)
         {
+            WebPanel.Visibility = key == "web" ? Visibility.Visible : Visibility.Collapsed;
             WindowControlPanel.Visibility = key == "windowcontrol" ? Visibility.Visible : Visibility.Collapsed;
             MousePassthroughPanel.Visibility = key == "mousepassthrough" ? Visibility.Visible : Visibility.Collapsed;
             MicrophonePanel.Visibility = key == "mic" ? Visibility.Visible : Visibility.Collapsed;
             SpeakerPanel.Visibility = key == "speaker" ? Visibility.Visible : Visibility.Collapsed;
             CameraPanel.Visibility = key == "camera" ? Visibility.Visible : Visibility.Collapsed;
-            UpdatePanelHeightForBookmark(key);
-        }
-
-        /// <summary>
-        /// 依所選書籤設定控制面板高度（下方手動大小調節已隱藏，改由此處自動變化）
-        /// </summary>
-        private void UpdatePanelHeightForBookmark(string? key)
-        {
-            if (SplitterRow == null || ControlPanelRow == null) return;
-            SplitterRow.Height = new GridLength(0);
-            double height;
-            if (key == null)
-                height = 260; // 未選書籤時仍保留足夠高度，讓底部「▲」隱藏按鈕可見、不需捲動
-            else if (key == "camera")
-                height = 600;
-            else if (key == "speaker")
-                height = 360;
-            else if (key == "windowcontrol")
-                height = 320; // 視窗控制：四顆按鈕＋狀態列完整顯示，不需捲動
-            else if (key == "mousepassthrough")
-                height = 320; // 滑鼠穿透：兩顆按鈕＋狀態列
-            else
-                height = 360; // 麥克風面板
-            ControlPanelRow.Height = new GridLength(height);
+            if (key == "agent") AgentPanel.Visibility = Visibility.Visible;
+            else if (AgentPanel != null) AgentPanel.Visibility = Visibility.Collapsed;
         }
 
         private void BookmarkWindowControl_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedBookmarkKey == "windowcontrol") { _selectedBookmarkKey = null; ShowPanelForBookmark(null); SetBookmarkSelected(null); return; }
             _selectedBookmarkKey = "windowcontrol"; ShowPanelForBookmark("windowcontrol"); SetBookmarkSelected("windowcontrol");
+        }
+
+        private void BookmarkWeb_Click(object sender, RoutedEventArgs e)
+        {
+            _selectedBookmarkKey = "web"; ShowPanelForBookmark("web"); SetBookmarkSelected("web");
         }
 
         private void BookmarkMousePassthrough_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedBookmarkKey == "mousepassthrough") { _selectedBookmarkKey = null; ShowPanelForBookmark(null); SetBookmarkSelected(null); return; }
             _selectedBookmarkKey = "mousepassthrough"; ShowPanelForBookmark("mousepassthrough"); SetBookmarkSelected("mousepassthrough");
         }
 
         private void BookmarkMic_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedBookmarkKey == "mic") { _selectedBookmarkKey = null; ShowPanelForBookmark(null); SetBookmarkSelected(null); return; }
             _selectedBookmarkKey = "mic"; ShowPanelForBookmark("mic"); SetBookmarkSelected("mic");
         }
 
         private void BookmarkSpeaker_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedBookmarkKey == "speaker") { _selectedBookmarkKey = null; ShowPanelForBookmark(null); SetBookmarkSelected(null); return; }
             _selectedBookmarkKey = "speaker"; ShowPanelForBookmark("speaker"); SetBookmarkSelected("speaker");
         }
 
         private void BookmarkCamera_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedBookmarkKey == "camera") { _selectedBookmarkKey = null; ShowPanelForBookmark(null); SetBookmarkSelected(null); return; }
             _selectedBookmarkKey = "camera"; ShowPanelForBookmark("camera"); SetBookmarkSelected("camera");
+        }
+
+        private void BookmarkAgent_Click(object sender, RoutedEventArgs e)
+        {
+            _selectedBookmarkKey = "agent"; ShowPanelForBookmark("agent"); SetBookmarkSelected("agent");
+        }
+
+        private void AgentEnabledCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (AgentStatusText == null || AgentEnabledCheckBox == null) return;
+            AgentStatusText.Text = AgentEnabledCheckBox.IsChecked == true
+                ? "MCP 服務已啟用 · 僅接受本機連線"
+                : "MCP 服務已停用";
+        }
+
+        private void AgentCopyEndpoint_Click(object sender, RoutedEventArgs e)
+        {
+            try { Clipboard.SetText(AgentEndpointTextBox.Text); AgentStatusText.Text = "Endpoint 已複製到剪貼簿"; }
+            catch (Exception ex) { AgentStatusText.Text = $"複製失敗：{ex.Message}"; }
+        }
+
+        private void AgentTokenButton_Click(object sender, RoutedEventArgs e)
+        {
+            var show = AgentTokenTextBox.Visibility != Visibility.Visible;
+            if (show) AgentTokenTextBox.Text = AgentTokenPasswordBox.Password;
+            AgentTokenTextBox.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            AgentTokenPasswordBox.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+            AgentTokenButton.Content = show ? "隱藏" : "顯示";
+        }
+
+        private void AgentRegenerateToken_Click(object sender, RoutedEventArgs e)
+        {
+            var token = "foy_live_" + Guid.NewGuid().ToString("N").Substring(0, 16);
+            AgentTokenPasswordBox.Password = token;
+            AgentTokenTextBox.Text = token;
+            AgentStatusText.Text = "已產生新的本機預覽 Token";
         }
 
         private async Task InjectInitializationScript()
@@ -1283,6 +1306,7 @@ namespace FoyerApp
             _isMicrophoneConnected = await TestMicrophoneConnectionAsync();
             _isSpeakerConnected = await TestSpeakerConnectionAsync();
             _isCameraConnected = await TestCameraConnectionAsync();
+            UpdateSystemStatusSummary();
 
             if (!IsLoaded) return;
             await LoadMicrophonesAsync();
@@ -1508,18 +1532,7 @@ namespace FoyerApp
 
         #region 控制面板滑動動畫
 
-        /// <summary>
-        /// 隱藏控制面板（點擊 ▲）
-        /// </summary>
-        private void HidePanelButton_Click(object sender, MouseButtonEventArgs e)
-        {
-            if (_isAnimating || !_isPanelVisible) return;
-            HideControlPanel();
-        }
-
-        /// <summary>
-        /// 鍵盤事件 - Escape / F11 顯示/隱藏控制面板（全螢幕），F5 刷新，Ctrl+Shift+P 切換滑鼠穿透
-        /// </summary>
+        /// <summary>鍵盤事件：Escape / F11 切換控制中心，F5 重新整理，Ctrl+Shift+P 切換滑鼠穿透。</summary>
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
@@ -1532,7 +1545,7 @@ namespace FoyerApp
             }
             else if (e.Key == Key.F11)
             {
-                // F11 全螢幕切換：與點擊 ▲ 隱藏按鈕相同，隱藏控制面板進入全螢幕；再按 F11 則顯示面板
+                // F11 切換側邊控制中心。
                 if (_isPanelVisible)
                     HideControlPanel();
                 else
@@ -1603,33 +1616,13 @@ namespace FoyerApp
             }
         }
 
-        /// <summary>
-        /// 滑鼠移動 - 移到視窗最頂部時顯示控制面板
-        /// </summary>
+        /// <summary>滑鼠移動事件保留為空，避免游標經過邊緣時意外遮住網頁。</summary>
         private void Window_MouseMove(object sender, MouseEventArgs e)
         {
-            if (_isAnimating || _isPanelVisible) return;
-            
-            var pos = e.GetPosition(this);
-            // 當滑鼠在視窗最頂部 5 像素內時顯示控制面板
-            if (pos.Y <= 5)
-            {
-                ShowControlPanel();
-            }
+            // 控制中心只由標題列狀態入口或鍵盤快捷鍵開啟，不因滑鼠移到視窗邊緣而遮住網頁。
         }
 
-        /// <summary>
-        /// 右下角浮動按鈕 - 顯示控制面板（Kiosk 無鍵盤用）
-        /// </summary>
-        private void FloatingShowPanelButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (_isAnimating || _isPanelVisible) return;
-            ShowControlPanel();
-        }
-
-        /// <summary>
-        /// 隱藏面板時若視窗被縮小，自動還原（Kiosk 機台避免誤觸）
-        /// </summary>
+        /// <summary>避免 kiosk 視窗被最小化。</summary>
         private void MainWindow_StateChanged(object? sender, EventArgs e)
         {
             if (!_isPanelVisible && WindowState == WindowState.Minimized)
@@ -1638,164 +1631,60 @@ namespace FoyerApp
             }
         }
 
-        /// <summary>
-        /// 隱藏控制面板（上滑動畫）- 同時隱藏標題列
-        /// </summary>
-        private void HideControlPanel()
+        private void SystemStatusButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_isAnimating) return;
-            _isAnimating = true;
-
-            // 記住當前高度
-            _panelOriginalHeight = ControlPanelRow.Height.Value;
-
-            // 建立動畫
-            var duration = TimeSpan.FromMilliseconds(300);
-
-            // 使用輔助方法來動畫化 RowDefinition Height
-            var startTime = DateTime.Now;
-            var timer = new System.Windows.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromMilliseconds(16) // ~60fps
-            };
-
-            timer.Tick += (s, e) =>
-            {
-                var elapsed = (DateTime.Now - startTime).TotalMilliseconds;
-                var progress = Math.Min(elapsed / duration.TotalMilliseconds, 1.0);
-                
-                // Cubic ease in-out
-                progress = progress < 0.5
-                    ? 4 * progress * progress * progress
-                    : 1 - Math.Pow(-2 * progress + 2, 3) / 2;
-
-                var currentHeight = _panelOriginalHeight * (1 - progress);
-                var titleBarHeight = 32 * (1 - progress);  // 標題列同步縮小
-                
-                ControlPanelRow.Height = new GridLength(Math.Max(0, currentHeight));
-                TitleBarRow.Height = new GridLength(Math.Max(0, titleBarHeight));
-
-                if (elapsed >= duration.TotalMilliseconds)
-                {
-                    timer.Stop();
-                    ControlPanelRow.Height = new GridLength(0);
-                    TitleBarRow.Height = new GridLength(0);  // 隱藏標題列
-                    SplitterRow.Height = new GridLength(0);
-                    ControlPanel.Visibility = Visibility.Collapsed;
-                    TitleBar.Visibility = Visibility.Collapsed;  // 隱藏標題列
-                    PanelSplitter.Visibility = Visibility.Collapsed;
-                    _isPanelVisible = false;
-                    _isAnimating = false;
-                    
-                    // 進入真正全螢幕（覆蓋工作列，與網頁全螢幕一致）
-                    _savedWindowState = WindowState;  // 記住隱藏前的視窗狀態，顯示時還原
-                    _savedLeft = Left;
-                    _savedTop = Top;
-                    _savedWidth = Width;
-                    _savedHeight = Height;
-                    Left = 0;
-                    Top = 0;
-                    Width = SystemParameters.PrimaryScreenWidth;
-                    Height = SystemParameters.PrimaryScreenHeight;
-                    WindowState = WindowState.Normal;
-                    Topmost = true;
-                    
-                    // 左下角浮動按鈕（僅按鈕大小，不擋住 WebView 點擊與鍵盤）
-                    FloatingButtonPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
-                    {
-                        var margin = 20;
-                        var x = margin;
-                        var y = targetSize.Height - popupSize.Height - margin;
-                        return new[] { new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(x, y), System.Windows.Controls.Primitives.PopupPrimaryAxis.None) };
-                    };
-                    FloatingButtonPopup.IsOpen = true;
-
-                    // 已同步過的外部視窗一併全螢幕並去邊框（延遲以等主視窗完成佈局）
-                    _ = Dispatcher.InvokeAsync(async () =>
-                    {
-                        try
-                        {
-                            await Task.Delay(150);
-                            if (!IsLoaded) return;
-                            _ueWindowManager?.SyncExternalWindowNow(makeBorderless: true);
-                        }
-                        catch { }
-                    });
-                }
-            };
-
-            timer.Start();
+            if (_isPanelVisible) HideControlPanel();
+            else ShowControlPanel();
         }
 
-        /// <summary>
-        /// 顯示控制面板（下滑動畫）- 同時顯示標題列
-        /// </summary>
+        private void UpdateSystemStatusSummary()
+        {
+            if (SystemStatusText == null || SystemStatusDot == null) return;
+            var ready = _isWebViewReady && _isMicrophoneConnected && _isSpeakerConnected && _isCameraConnected;
+            SystemStatusText.Text = $"{(ready ? "系統正常" : "需要檢查")}  {(_isPanelVisible ? "▴" : "▾")}";
+            SystemStatusDot.Fill = ready
+                ? new SolidColorBrush(Color.FromRgb(63, 182, 139))
+                : new SolidColorBrush(Color.FromRgb(242, 193, 78));
+        }
+
+        /// <summary>從標題列狀態入口開啟右側控制中心。</summary>
+        private void HideControlPanel()
+        {
+            if (_isAnimating || !_isPanelVisible) return;
+            _isAnimating = true;
+            var animation = new DoubleAnimation(ControlPanelTranslateTransform.X, 780, TimeSpan.FromMilliseconds(220))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            };
+            animation.Completed += (_, _) =>
+            {
+                ControlPanel.Visibility = Visibility.Collapsed;
+                _isPanelVisible = false;
+                _isAnimating = false;
+                UpdateSystemStatusSummary();
+            };
+            ControlPanelTranslateTransform.BeginAnimation(TranslateTransform.XProperty, animation);
+        }
+
+        /// <summary>從右側滑入整合式服務與設定控制中心。</summary>
         private void ShowControlPanel()
         {
-            if (_isAnimating) return;
+            if (_isAnimating || _isPanelVisible) return;
             _isAnimating = true;
-
-            // 關閉浮動按鈕 Popup，還原視窗大小與狀態，顯示面板和標題列
-            FloatingButtonPopup.IsOpen = false;
-            Left = _savedLeft;
-            Top = _savedTop;
-            Width = _savedWidth;
-            Height = _savedHeight;
-            WindowState = _savedWindowState;  // 還原隱藏前的狀態：最大化→顯示時最大化，最小化→顯示時最小化
-            ShowPanelBarRow.Height = new GridLength(0);
             ControlPanel.Visibility = Visibility.Visible;
-            TitleBar.Visibility = Visibility.Visible;  // 顯示標題列
-            PanelSplitter.Visibility = Visibility.Visible;
-            Topmost = false;  // 顯示面板時取消最上層
-
-            var duration = TimeSpan.FromMilliseconds(300);
-            var startTime = DateTime.Now;
-            var timer = new System.Windows.Threading.DispatcherTimer
+            ControlPanelTranslateTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            ControlPanelTranslateTransform.X = 780;
+            _isPanelVisible = true;
+            UpdateSystemStatusSummary();
+            var animation = new DoubleAnimation(780, 0, TimeSpan.FromMilliseconds(240))
             {
-                Interval = TimeSpan.FromMilliseconds(16)
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
-
-            timer.Tick += (s, e) =>
+            animation.Completed += (_, _) =>
             {
-                var elapsed = (DateTime.Now - startTime).TotalMilliseconds;
-                var progress = Math.Min(elapsed / duration.TotalMilliseconds, 1.0);
-
-                // Cubic ease in-out
-                progress = progress < 0.5
-                    ? 4 * progress * progress * progress
-                    : 1 - Math.Pow(-2 * progress + 2, 3) / 2;
-
-                var currentHeight = _panelOriginalHeight * progress;
-                var titleBarHeight = 32 * progress;  // 標題列同步展開
-                
-                ControlPanelRow.Height = new GridLength(currentHeight);
-                TitleBarRow.Height = new GridLength(titleBarHeight);
-
-                if (elapsed >= duration.TotalMilliseconds)
-                {
-                    timer.Stop();
-                    ControlPanelRow.Height = new GridLength(_panelOriginalHeight);
-                    TitleBarRow.Height = new GridLength(32);  // 恢復標題列高度
-                    SplitterRow.Height = new GridLength(5);
-                    _isPanelVisible = true;
-                    _isAnimating = false;
-
-                    // 還原外部視窗邊框並同步至目前主視窗位置與大小
-                    _ = Dispatcher.InvokeAsync(async () =>
-                    {
-                        try
-                        {
-                            await Task.Delay(100);
-                            if (!IsLoaded) return;
-                            _ueWindowManager?.RestoreExternalWindowBorder();
-                            _ueWindowManager?.SyncExternalWindowNow(makeBorderless: false);
-                        }
-                        catch { }
-                    });
-                }
+                _isAnimating = false;
             };
-
-            timer.Start();
+            ControlPanelTranslateTransform.BeginAnimation(TranslateTransform.XProperty, animation);
         }
 
         #endregion
@@ -2111,30 +2000,17 @@ namespace FoyerApp
             _passthroughControlWindow = new PassthroughControlWindow();
             _passthroughControlWindow.DisableRequested += (s, _) =>
             {
-                // 浮動視窗被點擊：先還原主視窗位置與大小（使用專用欄位避免被其他功能覆蓋），再停用穿透、關閉浮動視窗，並顯示控制面板（若為隱藏）
+                // 浮動視窗被點擊：停用穿透、還原主視窗，再顯示控制中心（若目前隱藏）。
                 Dispatcher.InvokeAsync(() =>
                 {
-                    // 先將穿透專用欄位複製到 _saved* 欄位，因為 ShowControlPanel() 會使用 _saved* 還原視窗
-                    // 這樣即使面板是隱藏狀態，ShowControlPanel() 也會還原到正確的穿透前位置
-                    _savedLeft = _passthroughSavedLeft;
-                    _savedTop = _passthroughSavedTop;
-                    _savedWidth = _passthroughSavedWidth;
-                    _savedHeight = _passthroughSavedHeight;
-                    _savedWindowState = _passthroughSavedWindowState;
-
                     Topmost = false;
                     _ueWindowManager?.DisableMousePassthrough();
+                    RestoreWindowAfterPassthrough();
                     ClosePassthroughControlWindow();
 
                     if (!_isPanelVisible)
                     {
-                        // 面板隱藏時，ShowControlPanel() 會還原視窗位置（使用上面已更新的 _saved* 欄位）
                         ShowControlPanel();
-                    }
-                    else
-                    {
-                        // 面板已顯示時，直接還原視窗位置
-                        RestoreWindowAfterPassthrough();
                     }
                     Console.WriteLine("🖱️ [浮動視窗] 滑鼠穿透已停用，視窗已還原");
                 });

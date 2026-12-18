@@ -117,7 +117,8 @@ try {
     # --- phase 4: built-in assistant against the mock LLM ---
     $a = (Call "content_ask_assistant" @{ text = "please greet the visitor" }).content[0].text | ConvertFrom-Json
     Check "assistant answers after a tool round" ($a.ok -and $a.reply -eq "message shown")
-    $first = Get-Content $mockLog -Encoding UTF8 | Select-Object -First 1 | ConvertFrom-Json
+    # The first logged request is the startup warm-up; pick the visitor's turn.
+    $first = Get-Content $mockLog -Encoding UTF8 | Where-Object { $_ -like "*please greet*" } | Select-Object -First 1 | ConvertFrom-Json
     $offered = @($first.tools.function.name)
     Check "assistant offers only visitor tools" (($offered -contains "content_show_message") -and -not ($offered -contains "system_status"))
     Check "assistant sends the user text" (@($first.messages | Where-Object role -eq "user").content -eq "please greet the visitor")

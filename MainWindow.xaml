@@ -20,10 +20,11 @@
     <Window.Resources>
         <!-- 按鈕樣式 -->
         <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Background" Value="#0078D4"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#F2A541"/>
+            <Setter Property="Foreground" Value="#1E2A4A"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Margin" Value="5,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -31,7 +32,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}"
-                                CornerRadius="4"
+                                CornerRadius="12"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" 
                                             VerticalAlignment="Center"/>
@@ -41,7 +42,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#106EBE"/>
+                    <Setter Property="Background" Value="#D8912C"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Background" Value="#CCCCCC"/>
@@ -73,13 +74,13 @@
         <Style x:Key="ChromeIconButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="16" Padding="0">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="12" Padding="0">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -98,9 +99,10 @@
         <!-- 書籤列按鈕樣式（Google 書籤風格） -->
         <Style x:Key="BookmarkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#5F6368"/>
+            <Setter Property="Foreground" Value="#DCE3F0"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Padding" Value="10,10"/>
+            <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="13"/>
@@ -120,110 +122,126 @@
             </Setter>
         </Style>
         <Style x:Key="BookmarkButtonSelected" TargetType="Button" BasedOn="{StaticResource BookmarkButton}">
-            <Setter Property="Background" Value="#E8F0FE"/>
-            <Setter Property="Foreground" Value="#1967D2"/>
+            <Setter Property="Background" Value="#F2A541"/>
+            <Setter Property="Foreground" Value="#1E2A4A"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
     </Window.Resources>
 
     <Grid x:Name="MainGrid" Background="#01000000">
         <!-- 極低不透明度背景確保整個視窗可接收點擊（避免 AllowsTransparency 導致最大/最小化等按鈕無法點選） -->
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="TitleBarRow" Height="32"/>
-            <!-- 自訂標題列 -->
-            <RowDefinition x:Name="ShowPanelBarRow" Height="0"/>
-            <!-- 顯示按鈕列（隱藏時使用） -->
-            <RowDefinition x:Name="ControlPanelRow" Height="530"/>
-            <!-- 控制面板 - 使用固定高度以便動畫 -->
-            <RowDefinition x:Name="SplitterRow" Height="5"/>
-            <!-- 分隔器 -->
+            <RowDefinition x:Name="TitleBarRow" Height="48"/>
             <RowDefinition Height="*"/>
-            <!-- WebView（全螢幕時填滿，無底部條） -->
         </Grid.RowDefinitions>
         
         <!-- 自訂標題列（可拖動） -->
-        <Border x:Name="TitleBar"
-                Grid.Row="0" 
-                Background="#2D2D2D" 
-                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+        <Border x:Name="TitleBar" Grid.Row="0" Background="#1E2A4A" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid>
-                <TextBlock Text="Foyer" 
-                           Foreground="White" 
-                           VerticalAlignment="Center" 
-                           Margin="10,0,0,0"
-                           FontWeight="SemiBold"/>
-                <StackPanel Orientation="Horizontal" 
-                            HorizontalAlignment="Right">
-                    <Button Content="—" 
-                            Width="46" Height="32"
-                            Background="Transparent"
-                            Foreground="White"
-                            BorderThickness="0"
-                            Click="MinimizeButton_Click"
-                            FontSize="14"/>
-                    <Button Content="☐" 
-                            Width="46" Height="32"
-                            Background="Transparent"
-                            Foreground="White"
-                            BorderThickness="0"
-                            Click="MaximizeButton_Click"
-                            FontSize="14"/>
-                    <Button Content="✕" 
-                            Width="46" Height="32"
-                            Background="Transparent"
-                            Foreground="White"
-                            BorderThickness="0"
-                            Click="CloseButton_Click"
-                            FontSize="14">
-                        <Button.Style>
-                            <Style TargetType="Button">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Background" Value="#E81123"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,14,0">
+                    <TextBlock Text="⌂" Foreground="#F2A541" FontSize="24" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="Foyer" Foreground="#FDF1DC" FontSize="16" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="#26385E" BorderBrush="#52617D" BorderThickness="1" CornerRadius="12" Padding="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="TitleBackButton" Content="‹" Style="{StaticResource ChromeIconButton}" Foreground="#FDF1DC" Click="BackButton_Click" ToolTip="返回上一頁"/>
+                        <Button x:Name="TitleForwardButton" Content="›" Style="{StaticResource ChromeIconButton}" Foreground="#FDF1DC" Click="ForwardButton_Click" ToolTip="前往下一頁"/>
+                        <Button x:Name="TitleRefreshButton" Content="⟳" Style="{StaticResource ChromeIconButton}" Foreground="#F2A541" Click="RefreshButton_Click" ToolTip="重新載入網頁"/>
+                    </StackPanel>
+                </Border>
+                <TextBox x:Name="TitleUrlTextBox" Grid.Column="2" Height="38" VerticalContentAlignment="Center" Padding="12,0" Margin="0,0,10,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" FontSize="12" Text="{Binding ElementName=UrlTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="UrlTextBox_KeyDown"/>
+                <Button x:Name="SystemStatusButton" Grid.Column="3" MinWidth="126" Height="38" Margin="0,0,12,0" Background="#26385E" Foreground="#FDF1DC" BorderBrush="#52617D" BorderThickness="1" Padding="12,0" FontSize="12" FontWeight="SemiBold" Cursor="Hand" Click="SystemStatusButton_Click" ToolTip="開啟服務狀態與控制中心">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="SystemStatusDot" Width="8" Height="8" Fill="#3FB68B" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="SystemStatusText" Text="系統正常  ▾" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="—" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="MinimizeButton_Click" FontSize="14"/>
+                    <Button Content="□" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="MaximizeButton_Click" FontSize="14"/>
+                    <Button Content="×" Width="42" Height="38" Background="Transparent" Foreground="White" BorderThickness="0" Click="CloseButton_Click" FontSize="16">
+                        <Button.Style><Style TargetType="Button"><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#E5534B"/></Trigger></Style.Triggers></Style></Button.Style>
                     </Button>
                 </StackPanel>
             </Grid>
         </Border>
         
-        <!-- 隱藏時的觸發區域（滑鼠移到最頂部顯示） -->
-        <Border x:Name="ShowPanelBar"
-                Grid.Row="1"
-                Height="0"
-                Background="Transparent"/>
-
-        <!-- 控制面板 -->
+        <!-- 右側整合式控制中心 -->
         <Border x:Name="ControlPanel"
-                Grid.Row="2" 
-                Background="#F5F5F5" 
-                BorderBrush="#DDDDDD" 
-                BorderThickness="0,0,0,1"
-                Padding="10"
-                MinHeight="250"
-                MaxHeight="600"
-                Panel.ZIndex="1">
+                Grid.Row="1"
+                Width="760"
+                HorizontalAlignment="Right"
+                Background="#FDF1DC"
+                BorderBrush="#D7D2C8"
+                BorderThickness="1,0,0,0"
+                Padding="0"
+                Visibility="Collapsed"
+                Panel.ZIndex="20">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="ControlPanelTranslateTransform" X="760"/>
+            </Border.RenderTransform>
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <!-- 主要內容 -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- 底部切換按鈕區 -->
-                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="188"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="#141B33" Padding="10,14">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Top" Margin="4,0,4,12">
+                            <TextBlock Text="F O Y E R" Foreground="#FDF1DC" FontSize="12" FontWeight="Bold"/>
+                            <TextBlock Text="OPERATOR CONSOLE" Foreground="#AEB9D1" FontSize="8" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <Border Height="1" Background="#33405F" Margin="4,0,4,10"/>
+                            <Button Content="◉  重新整理裝置" Style="{StaticResource BookmarkButton}" Foreground="#DCE3F0" HorizontalContentAlignment="Left" Click="RefreshDevicesButton_Click"/>
+                            <Button Content="☼  螢幕亮度與色彩" Style="{StaticResource BookmarkButton}" Foreground="#DCE3F0" HorizontalContentAlignment="Left" Click="OpenDisplaySettingsButton_Click"/>
+                            <Button Content="▣  螢幕模擬" Style="{StaticResource BookmarkButton}" Foreground="#DCE3F0" HorizontalContentAlignment="Left" Click="OpenViewportSettingsButton_Click"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="裝置與服務" Foreground="#AEB9D1" FontSize="9" Margin="7,0,0,5"/>
+                                <Button x:Name="SideBookmarkWeb" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkWeb_Click"><TextBlock><Run Text="● " Foreground="#3FB68B"/><Run Text="網頁"/></TextBlock></Button>
+                                <Button x:Name="SideBookmarkWindowControl" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkWindowControl_Click"><TextBlock><Run Text="● " Foreground="#3FB68B"/><Run Text="外部程式"/></TextBlock></Button>
+                                <Button x:Name="SideBookmarkMic" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkMic_Click"><TextBlock><Run Text="● " Foreground="#3FB68B"/><Run Text="麥克風"/></TextBlock></Button>
+                                <Button x:Name="SideBookmarkSpeaker" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkSpeaker_Click"><TextBlock><Run Text="● " Foreground="#3FB68B"/><Run Text="喇叭"/></TextBlock></Button>
+                                <Button x:Name="SideBookmarkCamera" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkCamera_Click"><TextBlock><Run Text="● " Foreground="#8A93A8"/><Run Text="攝像頭"/></TextBlock></Button>
+                                <Button x:Name="SideBookmarkAgent" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkAgent_Click"><TextBlock><Run Text="● " Foreground="#3FB68B"/><Run Text="Agent"/></TextBlock></Button>
+                                <Border Height="1" Background="#33405F" Margin="4,9,4,9"/>
+                                <TextBlock Text="操作" Foreground="#AEB9D1" FontSize="9" Margin="7,0,0,5"/>
+                                <Button x:Name="SideBookmarkMousePassthrough" Style="{StaticResource BookmarkButton}" HorizontalContentAlignment="Left" Click="BookmarkMousePassthrough_Click"><TextBlock><Run Text="● " Foreground="#8A93A8"/><Run Text="滑鼠穿透"/></TextBlock></Button>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
                 
                 <!-- 主要控制內容 -->
-                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Background="#FDF1DC" Padding="18,16">
                     <StackPanel>
                         <!-- 標題 -->
-                        <TextBlock Text="Foyer 控制台"
+                        <TextBlock Text="控制中心"
                                    FontSize="18"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center"
                                    Margin="0,0,0,10"/>
 
                         <!-- 🌐 Google 風格導航列：後退、前進、圓形刷新、網址列 -->
-                        <Border Background="White" BorderBrush="#DADCE0" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
+                        <Border Background="White" BorderBrush="#DADCE0" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -255,7 +273,7 @@
                                 <Button x:Name="RefreshButton"
                                         Grid.Column="2"
                                         Style="{StaticResource ChromeIconButton}"
-                                        Content="🔄"
+                                        Content="⟳"
                                         FontSize="14"
                                         Foreground="#5F6368"
                                         ToolTip="刷新網頁 (F5)"
@@ -287,7 +305,7 @@
                         </Border>
 
                         <!-- 📌 書籤列（Google 書籤風格）：視窗控制、滑鼠穿透、麥克風、喇叭、攝像頭、螢幕模擬、重新整理裝置 -->
-                        <Border Background="#F8F9FA" BorderBrush="#E8EAED" BorderThickness="0,1" Padding="8,6" Margin="0,0,0,10">
+                        <Border Background="#F8F9FA" BorderBrush="#E8EAED" BorderThickness="0,1" Padding="8,6" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="RefreshStatusText"
                                            Text="裝置已重新整理"
@@ -297,42 +315,42 @@
                                            Margin="0,0,12,0"
                                            Visibility="Collapsed"/>
                                 <Button x:Name="BookmarkWindowControl"
-                                        Content="🎮 視窗控制"
+                                        Content="視窗控制"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="BookmarkWindowControl_Click"
                                         Tag="windowcontrol"/>
                                 <Button x:Name="BookmarkMousePassthrough"
-                                        Content="🖱️ 滑鼠穿透"
+                                        Content="滑鼠穿透"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="BookmarkMousePassthrough_Click"
                                         Tag="mousepassthrough"/>
                                 <Button x:Name="BookmarkMic"
-                                        Content="🎤 麥克風控制"
+                                        Content="麥克風控制"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="BookmarkMic_Click"
                                         Tag="mic"/>
                                 <Button x:Name="BookmarkSpeaker"
-                                        Content="🔊 喇叭控制"
+                                        Content="喇叭控制"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="BookmarkSpeaker_Click"
                                         Tag="speaker"/>
                                 <Button x:Name="BookmarkCamera"
-                                        Content="📷 攝像頭預覽"
+                                        Content="攝像頭預覽"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="BookmarkCamera_Click"
                                         Tag="camera"/>
                                 <Button x:Name="BookmarkViewport"
-                                        Content="📐 螢幕模擬"
+                                        Content="螢幕模擬"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="OpenViewportSettingsButton_Click"
                                         ToolTip="模擬網頁視窗大小"/>
                                 <Button x:Name="BookmarkDisplaySettings"
-                                        Content="🖥️ 螢幕亮度與色彩"
+                                        Content="螢幕亮度與色彩"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="OpenDisplaySettingsButton_Click"
                                         ToolTip="亮度、對比、Gamma 與設定檔"/>
                                 <Button x:Name="RefreshDevicesButton"
-                                        Content="🔄 重新整理裝置"
+                                        Content="重新整理裝置"
                                         Style="{StaticResource BookmarkButton}"
                                         Click="RefreshDevicesButton_Click"/>
                             </StackPanel>
@@ -340,9 +358,28 @@
 
                         <!-- 內容區（書籤切換顯示）：視窗控制 / 滑鼠穿透 / 麥克風 / 喇叭 / 攝像頭 五選一 -->
                         <Grid>
+                            <Border x:Name="WebPanel" Visibility="Collapsed">
+                                <GroupBox Header="網頁狀態與導覽" Padding="14">
+                                    <StackPanel>
+                                        <TextBlock Text="目前頁面" FontWeight="SemiBold" Foreground="#53617B" Margin="0,0,0,5"/>
+                                        <DockPanel Margin="0,0,0,14">
+                                            <Button DockPanel.Dock="Right" Content="重新整理" Style="{StaticResource ModernButton}" Click="RefreshButton_Click" Margin="8,0,0,0"/>
+                                            <TextBox Text="{Binding ElementName=UrlTextBox, Path=Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" Padding="10,8" Background="#F5F1E9" BorderBrush="#D7D2C8"/>
+                                        </DockPanel>
+                                        <Border Background="#F5F1E9" CornerRadius="10" Padding="14" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="網頁內容正在 Foyer WebView2 中執行" Foreground="#1E2A4A" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="WebPageStatusText" Text="WebView2 已就緒 · 本機接待頁面" Foreground="#53617B" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="網頁由此裝置的客戶內容提供。Foyer 僅管理載入狀態與導覽。" Foreground="#53617B" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </GroupBox>
+                            </Border>
+
                             <!-- 視窗控制面板（書籤「視窗控制」顯示） -->
                             <Border x:Name="WindowControlPanel" Visibility="Collapsed">
-                                <GroupBox Header="🎮 視窗控制">
+                                <GroupBox Header="外部視窗控制">
                                     <StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -354,7 +391,7 @@
 
                                             <Button x:Name="FindWindowButton"
                                                     Grid.Column="0"
-                                                    Content="🔍 尋找視窗"
+                                                    Content="尋找視窗"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#0078D4"
                                                     Click="FindWindowButton_Click"
@@ -362,7 +399,7 @@
 
                                             <Button x:Name="SyncPositionButton"
                                                     Grid.Column="1"
-                                                    Content="📐 同步位置"
+                                                    Content="同步位置"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#17a2b8"
                                                     Click="SyncPositionButton_Click"
@@ -370,7 +407,7 @@
 
                                             <Button x:Name="EnsureWindowOrderButton"
                                                     Grid.Column="2"
-                                                    Content="🔝 視窗層級"
+                                                    Content="送至後方"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#6c757d"
                                                     Click="EnsureWindowOrderButton_Click"
@@ -378,7 +415,7 @@
 
                                             <Button x:Name="FocusUEButton"
                                                     Grid.Column="3"
-                                                    Content="🎯 焦點轉移"
+                                                    Content="取得焦點"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#fd7e14"
                                                     Click="FocusUEButton_Click"
@@ -386,7 +423,7 @@
                                         </Grid>
 
                                         <TextBlock x:Name="WindowControlStatusText"
-                                                   Text="💡 點擊「尋找視窗」搜尋外部應用程式視窗"
+                                                   Text="點擊「尋找視窗」搜尋外部應用程式視窗"
                                                    Foreground="#666"
                                                    TextWrapping="Wrap"
                                                    HorizontalAlignment="Center"
@@ -397,7 +434,7 @@
 
                             <!-- 滑鼠穿透控制面板（書籤「滑鼠穿透」顯示） -->
                             <Border x:Name="MousePassthroughPanel" Visibility="Collapsed">
-                                <GroupBox Header="🖱️ 滑鼠穿透控制">
+                                <GroupBox Header="滑鼠穿透">
                                     <StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -407,7 +444,7 @@
 
                                             <Button x:Name="EnablePassthroughButton"
                                                     Grid.Column="0"
-                                                    Content="✅ 啟用滑鼠穿透"
+                                                    Content="啟用滑鼠穿透"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#28a745"
                                                     Click="EnablePassthroughButton_Click"
@@ -415,7 +452,7 @@
 
                                             <Button x:Name="DisablePassthroughButton"
                                                     Grid.Column="1"
-                                                    Content="❌ 停用滑鼠穿透"
+                                                    Content="停用滑鼠穿透"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#dc3545"
                                                     Click="DisablePassthroughButton_Click"
@@ -423,7 +460,7 @@
                                         </Grid>
 
                                         <TextBlock x:Name="MousePassthroughStatusText"
-                                                   Text="💡 啟用後會彈出浮動視窗，點擊可停用（或按 Ctrl+Shift+P）"
+                                                   Text="啟用後會彈出浮動視窗，點擊可停用（或按 Ctrl+Shift+P）"
                                                    Foreground="#666"
                                                    TextWrapping="Wrap"
                                                    HorizontalAlignment="Center"
@@ -434,7 +471,7 @@
 
                             <!-- 麥克風控制面板（書籤「麥克風控制」顯示） -->
                             <Border x:Name="MicrophonePanel" Visibility="Collapsed">
-                                <GroupBox Header="🎤 麥克風控制">
+                                <GroupBox Header="麥克風">
                                     <StackPanel>
                                         <Label Content="選擇麥克風：" FontWeight="SemiBold"/>
                                         <ComboBox x:Name="MicrophoneComboBox"
@@ -472,7 +509,7 @@
 
                             <!-- 喇叭控制面板（書籤「喇叭控制」顯示） -->
                             <Border x:Name="SpeakerPanel" Visibility="Collapsed">
-                                <GroupBox Header="🔊 喇叭控制">
+                                <GroupBox Header="喇叭">
                                     <StackPanel>
                                         <Label Content="選擇喇叭：" FontWeight="SemiBold"/>
                                         <ComboBox x:Name="SpeakerComboBox"
@@ -506,7 +543,7 @@
                                         </Grid>
 
                                         <Button x:Name="TestSpeakerButton"
-                                                Content="🔊 測試音效"
+                                                Content="測試音效"
                                                 Style="{StaticResource ModernButton}"
                                                 Margin="0,15,0,0"
                                                 Click="TestSpeakerButton_Click"/>
@@ -516,7 +553,7 @@
 
                             <!-- 攝像頭預覽面板（書籤「攝像頭預覽」顯示） -->
                             <Border x:Name="CameraPanel" Visibility="Collapsed">
-                                <GroupBox Header="📷 攝像頭預覽">
+                                <GroupBox Header="攝像頭預覽">
                                     <StackPanel>
                                         <Label Content="選擇攝像頭：" FontWeight="SemiBold"/>
                                         <ComboBox x:Name="CameraComboBox"
@@ -543,7 +580,7 @@
                                                 </Image>
 
                                                 <TextBlock x:Name="NoCameraText"
-                                                           Text="📷 攝像頭未啟動"
+                                                           Text="攝像頭未啟動"
                                                            Foreground="White"
                                                            FontSize="16"
                                                            HorizontalAlignment="Center"
@@ -561,7 +598,7 @@
 
                                             <Button x:Name="StartCameraButton"
                                                     Grid.Column="0"
-                                                    Content="▶️ 開啟預覽"
+                                                    Content="開始預覽"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#28a745"
                                                     Click="StartCameraButton_Click"
@@ -569,7 +606,7 @@
 
                                             <Button x:Name="StopCameraButton"
                                                     Grid.Column="1"
-                                                    Content="⏹️ 關閉預覽"
+                                                    Content="停止預覽"
                                                     Style="{StaticResource ModernButton}"
                                                     Background="#dc3545"
                                                     Click="StopCameraButton_Click"
@@ -577,7 +614,7 @@
                                         </Grid>
 
                                         <TextBlock x:Name="CameraStatusText"
-                                                   Text="✅ 攝像頭已就緒"
+                                                   Text="攝像頭已就緒"
                                                    Foreground="Green"
                                                    FontWeight="Bold"
                                                    FontSize="13"
@@ -587,47 +624,66 @@
                                     </StackPanel>
                                 </GroupBox>
                             </Border>
+
+                            <Border x:Name="AgentPanel" Visibility="Collapsed">
+                                <GroupBox Header="Agent · Model Context Protocol" Padding="14" BorderBrush="#D7D2C8" Background="#FFFCF5">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <StackPanel DockPanel.Dock="Left">
+                                                    <TextBlock Text="Foyer Agent" FontSize="16" FontWeight="SemiBold" Foreground="#1E2A4A"/>
+                                                    <TextBlock x:Name="AgentStatusText" Text="MCP 服務已啟用 · 僅接受本機連線" FontSize="11" Foreground="#53617B" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                                <CheckBox x:Name="AgentEnabledCheckBox" Content="啟用 MCP" IsChecked="True" VerticalAlignment="Center" HorizontalAlignment="Right" Checked="AgentEnabledCheckBox_Changed" Unchecked="AgentEnabledCheckBox_Changed"/>
+                                            </DockPanel>
+                                            <TextBlock Text="MCP Endpoint" FontWeight="SemiBold" Foreground="#53617B" FontSize="11" Margin="0,4,0,4"/>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <Button DockPanel.Dock="Right" Content="複製" Style="{StaticResource ModernButton}" Click="AgentCopyEndpoint_Click" Margin="8,0,0,0"/>
+                                                <TextBox x:Name="AgentEndpointTextBox" Text="http://127.0.0.1:47820/mcp" IsReadOnly="True" Padding="10,8" Background="#F5F1E9" BorderBrush="#D7D2C8"/>
+                                            </DockPanel>
+                                            <TextBlock Text="存取 Token" FontWeight="SemiBold" Foreground="#53617B" FontSize="11" Margin="0,4,0,4"/>
+                                            <DockPanel Margin="0,0,0,16">
+                                                <Button DockPanel.Dock="Right" x:Name="AgentTokenButton" Content="顯示" Style="{StaticResource ModernButton}" Click="AgentTokenButton_Click" Margin="8,0,0,0"/>
+                                                <Button DockPanel.Dock="Right" Content="重新產生" Style="{StaticResource ModernButton}" Background="#1E2A4A" Click="AgentRegenerateToken_Click" Margin="8,0,0,0"/>
+                                                <Grid>
+                                                    <PasswordBox x:Name="AgentTokenPasswordBox" Password="foy_live_••••••••••••" Padding="10,8" Background="#F5F1E9" BorderBrush="#D7D2C8"/>
+                                                    <TextBox x:Name="AgentTokenTextBox" Text="foy_live_••••••••••••" Padding="10,8" Background="#F5F1E9" BorderBrush="#D7D2C8" Visibility="Collapsed"/>
+                                                </Grid>
+                                            </DockPanel>
+                                            <TextBlock Text="允許工具 · 依風險分類" FontWeight="SemiBold" Foreground="#1E2A4A" Margin="0,0,0,7"/>
+                                            <Border Background="#F5F1E9" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                                <StackPanel><TextBlock Text="讀取資訊" FontWeight="SemiBold" Foreground="#53617B" Margin="0,0,0,6"/><TextBlock Text="device.status   ·   低風險"/><TextBlock Text="device.enumerate   ·   低風險" Margin="0,4,0,0"/></StackPanel>
+                                            </Border>
+                                            <Border Background="#F5F1E9" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                                <StackPanel><TextBlock Text="裝置控制" FontWeight="SemiBold" Foreground="#53617B" Margin="0,0,0,6"/><TextBlock Text="audio.setVolume   ·   中風險"/><TextBlock Text="window.focus   ·   中風險" Margin="0,4,0,0"/></StackPanel>
+                                            </Border>
+                                            <Border Background="#F5F1E9" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                                                <StackPanel><TextBlock Text="系統操作" FontWeight="SemiBold" Foreground="#53617B" Margin="0,0,0,6"/><TextBlock Text="mousePassthrough.toggle   ·   高風險"/></StackPanel>
+                                            </Border>
+                                            <TextBlock Text="即時稽核紀錄" FontWeight="SemiBold" Foreground="#1E2A4A" Margin="0,0,0,7"/>
+                                            <Border BorderBrush="#D7D2C8" BorderThickness="1" CornerRadius="8" Padding="8">
+                                                <StackPanel>
+                                                    <TextBlock Text="09:42:08   device.enumerate   允許" Margin="0,3"/>
+                                                    <TextBlock Text="09:41:42   audio.setVolume   允許" Margin="0,3"/>
+                                                    <TextBlock Text="09:40:16   window.focus   拒絕 · 權限不足" Margin="0,3"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#F5F1E9" CornerRadius="8" Padding="12" Margin="0,12,0,0">
+                                                <DockPanel><TextBlock Text="待確認操作" FontWeight="SemiBold" Foreground="#53617B"/><TextBlock DockPanel.Dock="Right" Text="即將推出" Foreground="#8A93A8"/></DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </GroupBox>
+                            </Border>
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
                 
-                <!-- 🎯 底部切換按鈕區 -->
-                <Border Grid.Row="1" 
-                        Background="#E8E8E8"
-                        BorderBrush="#CCCCCC"
-                        BorderThickness="0,1,0,0"
-                        Padding="10,8"
-                        Panel.ZIndex="2">
-                    <Grid>
-                        <!-- 隱藏按鈕（低調樣式） -->
-                        <TextBlock x:Name="HidePanelButton"
-                                   Text="▲"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontSize="10"
-                                   Foreground="#999999"
-                                   Cursor="Hand"
-                                   ToolTip="隱藏控制面板"
-                                   MouseLeftButtonDown="HidePanelButton_Click"/>
-                    </Grid>
-                </Border>
             </Grid>
         </Border>
 
-        <!-- 分隔器（已隱藏，改由所選書籤自動決定面板高度） -->
-        <GridSplitter x:Name="PanelSplitter"
-                      Grid.Row="3" 
-                      Height="5" 
-                      HorizontalAlignment="Stretch" 
-                      VerticalAlignment="Stretch"
-                      Background="#DDDDDD"
-                      ShowsPreview="False"
-                      Cursor="SizeNS"
-                      Panel.ZIndex="10"
-                      Visibility="Collapsed"/>
-
         <!-- WebView2 顯示區（#01 極低不透明度以確保點擊/鍵盤可穿透至 WebView，視覺仍為透明） -->
-        <Border Grid.Row="4"
+        <Border Grid.Row="1"
                 Background="#01000000">
             <Grid>
                 <wv2:WebView2 x:Name="WebView"
@@ -652,50 +708,5 @@
             </Grid>
         </Border>
 
-        <!-- 左下角浮動按鈕（僅按鈕大小，不擋住 WebView 點擊/鍵盤） -->
-        <Popup x:Name="FloatingButtonPopup"
-               PlacementTarget="{Binding ElementName=MainGrid}"
-               Placement="Custom"
-               AllowsTransparency="True"
-               StaysOpen="True">
-            <Border Background="Transparent" 
-                    Padding="20,0,0,16">
-                <Button x:Name="FloatingShowPanelButton"
-                        Content="▼"
-                        Width="36"
-                        Height="36"
-                        FontSize="12"
-                        Foreground="#AAAAAA"
-                        Background="#F0F0F0"
-                        BorderThickness="0"
-                        Opacity="0.6"
-                        Cursor="Hand"
-                        ToolTip="顯示控制面板"
-                        Click="FloatingShowPanelButton_Click">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="border"
-                                                Background="{TemplateBinding Background}"
-                                                CornerRadius="18"
-                                                Padding="0">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="border" Property="Background" Value="#E0E0E0"/>
-                                                <Setter Property="Opacity" Value="0.9"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
-            </Border>
-        </Popup>
     </Grid>
 </Window>

@@ -255,5 +255,5 @@ Foyer 可以把裝置與視窗控制開放給 AI agent 呼叫，設計見 [Docs/
 
 1. 安裝本機模型，例如 [Ollama](https://ollama.com) 後執行 `ollama pull qwen2.5:7b`。語音輸入另需 OpenAI 相容的語音轉文字服務（如 whisper.cpp server），填入 `SttUrl`。
 2. Windows 設定 → 時間與語言 → 語音，安裝中文語音（朗讀用）。
-3. `appsettings.json` 設定 `Agent.Assistant.Enabled: true`、`LlmUrl`、`Model`。
+3. `appsettings.json` 設定 `Agent.Assistant.Enabled: true`、`LlmUrl`、`Model`，並在 `SystemPrompt` 寫入案場的真實資訊（地點、服務、時間），否則小模型會自己編。`KeepAlive: -1` 讓模型常駐 GPU；`ToTraditional` 把混入的簡體字轉成繁體。
 4. 網頁呼叫 `await chrome.webview.hostObjects.nativeHost.Ask("你好")` 或 `Listen()`，狀態由 `window.onCSharpMessage` 收到 `{event:"assistant", state}`。
